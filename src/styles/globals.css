@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Warm paper aesthetic — a deliberate move away from stark fintech white */
+    --background: 40 30% 97%;
+    --foreground: 20 14% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 20 14% 12%;
+
+    /* Ink primary — charcoal, not blue */
+    --primary: 20 14% 12%;
+    --primary-foreground: 40 30% 98%;
+
+    --secondary: 40 20% 92%;
+    --secondary-foreground: 20 14% 12%;
+
+    --muted: 40 20% 94%;
+    --muted-foreground: 20 10% 40%;
+
+    --accent: 30 85% 55%;
+    --accent-foreground: 20 14% 12%;
+
+    --destructive: 0 72% 50%;
+    --destructive-foreground: 40 30% 98%;
+
+    /* Status colors — ledger-appropriate */
+    --success: 150 60% 30%;
+    --success-foreground: 150 20% 98%;
+    --success-muted: 150 40% 90%;
+
+    --warning: 38 85% 45%;
+    --warning-foreground: 20 14% 12%;
+    --warning-muted: 40 75% 92%;
+
+    --border: 30 15% 87%;
+    --input: 30 15% 87%;
+    --ring: 20 14% 12%;
+
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01", "ss03";
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Paper texture for a tactile feel — subtle, not overwhelming */
+.paper-grain {
+  position: relative;
+}
+.paper-grain::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+  opacity: 0.03;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+/* Ledger rule decoration used in the landing page */
+.ledger-rule {
+  background-image: linear-gradient(
+    to right,
+    hsl(var(--border)) 0%,
+    hsl(var(--border)) 50%,
+    transparent 50%
+  );
+  background-size: 8px 1px;
+  background-repeat: repeat-x;
+}
+
+/* Monospace tabular numbers for accounting values */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

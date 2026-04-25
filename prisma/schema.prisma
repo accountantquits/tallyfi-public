@@ -1,0 +1,186 @@
+// TallyFi Database Schema
+// Hackathon-scoped. Everything needed for the demo, nothing more.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================
+// USERS
+// Privy is the source of truth; we cache email/wallet locally.
+// ============================================================
+model User {
+  id             String   @id @default(cuid())
+  privyId        String   @unique
+  email          String?  @unique
+  walletAddress  String?
+
+  // Personal details (Settings → Personal)
+  displayName    String?
+
+  // Notification preferences (Settings → Notifications)
+  notifyOnInvoiceCreated  Boolean @default(true)
+  notifyOnInvoicePaid     Boolean @default(true)
+  notifyOnInvoiceReceived Boolean @default(true)
+  notifyOnPaymentMade     Boolean @default(true)
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  company        Company?
+  xeroConnection XeroConnection?
+  invoicesIssued Invoice[] @relation("Issuer")
+
+  @@index([email])
+  @@index([walletAddress])
+}
+
+// ============================================================
+// COMPANY
+// One per user. Powers the "from Acme Corp" branding on invoices/emails.
+// We store separately from Xero org — the user might have these details
+// in Xero already, but we want our own copy for TallyFi-generated content.
+// ============================================================
+model Company {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name              String
+  companyType       String?  // "LLC" | "Sole Trader" | "Corporation" | "Other"
+  country           String?
+  state             String?
+  city              String?
+  postalCode        String?
+  addressLine1      String?
+  addressLine2      String?
+  taxNumber         String?
+  registrationNumber String?
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+// ============================================================
+// XERO CONNECTION
+// OAuth tokens + tenant info + cached CoA codes.
+// ============================================================
+model XeroConnection {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tenantId        String
+  tenantName      String
+  accessToken     String   @db.Text
+  refreshToken    String   @db.Text
+  expiresAt       DateTime
+
+  // Cached Chart of Accounts codes — set once at connect time
+  usdcAccountCode    String @default("185")   // our custom USDC Wallet
+  revenueAccountCode String @default("200")   // Xero default "Sales"
+  arAccountCode      String @default("610")   // Xero default "Accounts Receivable"
+  fxLossAccountCode  String @default("497")   // Xero default "Bank Revaluations" - fallback
+
+  lastSyncedAt    DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// ============================================================
+// INVOICE
+// Xero is the source of truth for invoice numbering.
+// We store our own internalRef for URLs/logs, and the xeroInvoiceNumber
+// (e.g., "INV-0099") for display, populated after successful Xero sync.
+// ============================================================
+model Invoice {
+  id              String   @id @default(cuid())
+
+  // Internal reference — auto-increment in our DB, used for URLs
+  internalRef     Int      @default(autoincrement())
+
+  // The identifier Xero assigns (e.g., "INV-0099"). Null until synced.
+  xeroInvoiceNumber String? @unique
+
+  // Issuer
+  issuerId        String
+  issuer          User     @relation("Issuer", fields: [issuerId], references: [id])
+
+  // Customer details (we don't force them to be a User)
+  customerEmail   String
+  customerName    String?
+  customerCompany String?
+
+  // Invoice content
+  description     String
+  amount          Decimal  @db.Decimal(18, 2)  // denominated in fiat
+  currency        String   @default("USD")
+  dueDate         DateTime?
+
+  // Payment config
+  payableToken    String   @default("USDC")
+  payableChain    String   @default("polygon-amoy")
+  receivingWallet String   // where USDC should land
+
+  // Status
+  status          InvoiceStatus @default(AWAITING_PAYMENT)
+
+  // Xero linkage
+  xeroInvoiceId   String?  @unique
+  xeroPaymentId   String?  @unique
+  xeroSyncError   String?  @db.Text  // last sync error for retry/debugging
+
+  // Payment record (populated after on-chain confirmation)
+  paidAt          DateTime?
+  paymentTxHash   String?  @unique
+  paymentAmount   Decimal? @db.Decimal(36, 6)  // actual USDC received (6 decimals)
+  paymentFromWallet String?
+
+  // Depeg tracking — captured at payment confirmation time
+  usdcPriceAtPayment     Decimal? @db.Decimal(18, 8)  // from Coingecko, e.g., 0.99996
+  usdEquivalentAtPayment Decimal? @db.Decimal(18, 4)  // amount * price
+  fxAdjustment           Decimal? @db.Decimal(18, 4)  // invoice.amount - usdEquivalent
+
+  // Sync mode chosen when clearing in Xero
+  xeroSyncMode    XeroSyncMode @default(FULL_CLEAR)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([issuerId])
+  @@index([status])
+  @@index([customerEmail])
+}
+
+enum InvoiceStatus {
+  DRAFT
+  AWAITING_PAYMENT
+  PAID
+  VOIDED
+}
+
+enum XeroSyncMode {
+  FULL_CLEAR       // clear invoice at face value, post FX diff to gain/loss
+  ACTUAL_RECEIVED  // clear only what was received, leave diff in debtors
+}
+
+// ============================================================
+// WEBHOOK EVENT LOG
+// Idempotency for Alchemy webhooks.
+// ============================================================
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  source      String   // "alchemy"
+  eventId     String   @unique
+  payload     Json
+  processedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([source, createdAt])
+}
