@@ -1,7 +1,7 @@
 "use client";
 
 import { PrivyProvider } from "@privy-io/react-auth";
-import { polygonAmoy } from "viem/chains";
+import { sepolia } from "viem/chains";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const appId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
@@ -30,8 +30,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
           createOnLogin: "users-without-wallets",
           requireUserPasswordOnCreate: false,
         },
-        defaultChain: polygonAmoy,
-        supportedChains: [polygonAmoy],
+        defaultChain: sepolia,
+        supportedChains: [sepolia],
       }}
     >
       {children}

@@ -66,12 +66,12 @@ export function shortenTxHash(hash: string): string {
  * Build the polygonscan URL for a tx hash.
  */
 export function txExplorerUrl(hash: string): string {
-  return `https://amoy.polygonscan.com/tx/${hash}`;
+  return `https://sepolia.etherscan.io/tx/${hash}`;
 }
 
 /**
  * Build the address explorer URL.
  */
 export function addressExplorerUrl(address: string): string {
-  return `https://amoy.polygonscan.com/address/${address}`;
+  return `https://sepolia.etherscan.io/address/${address}`;
 }

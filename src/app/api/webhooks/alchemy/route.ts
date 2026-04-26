@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getValidXeroToken, clearXeroInvoice } from "@/lib/xero";
 
-const USDC_CONTRACT = "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582";
+const USDC_CONTRACT = "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238";
 
 // ── Signature verification ────────────────────────────────────────────────────
 

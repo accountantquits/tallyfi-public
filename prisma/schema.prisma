@@ -125,7 +125,7 @@ model Invoice {
 
   // Payment config
   payableToken    String   @default("USDC")
-  payableChain    String   @default("polygon-amoy")
+  payableChain    String   @default("sepolia")
   receivingWallet String   // where USDC should land
 
   // Status

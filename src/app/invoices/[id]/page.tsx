@@ -31,7 +31,7 @@ export default async function InvoiceDetailPage({ params }: Props) {
   const displayNumber =
     invoice.xeroInvoiceNumber ?? `#${invoice.internalRef}`;
   const chainLabel =
-    invoice.payableChain === "polygon-amoy" ? "Polygon Amoy" : invoice.payableChain;
+    invoice.payableChain === "sepolia" ? "Sepolia" : invoice.payableChain;
   const amount = parseFloat(invoice.amount.toString());
 
   const issuedLabel = invoice.createdAt.toLocaleDateString("en-US", {

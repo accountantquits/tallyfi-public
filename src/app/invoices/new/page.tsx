@@ -289,7 +289,7 @@ export default function NewInvoicePage() {
                   <span className="text-sm font-medium">USDC</span>
                   <span className="text-xs text-muted-foreground">·</span>
                   <span className="text-xs text-muted-foreground">
-                    Polygon Amoy
+                    Sepolia
                   </span>
                 </div>
                 {receivingWallet && (

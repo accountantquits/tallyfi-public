@@ -191,7 +191,7 @@ export default function LandingPage() {
       <footer className="border-t py-8">
         <div className="container flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
           <span className="font-display text-base italic">TallyFi</span>
-          <span>Built for the 2026 virtual hackathon · Polygon Amoy</span>
+          <span>Built for the 2026 virtual hackathon · Ethereum Sepolia</span>
         </div>
       </footer>
     </div>

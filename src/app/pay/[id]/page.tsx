@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { createWalletClient, custom, parseUnits } from "viem";
-import { polygonAmoy } from "viem/chains";
+import { sepolia } from "viem/chains";
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -24,7 +24,7 @@ import {
   txExplorerUrl,
 } from "@/lib/utils";
 
-const USDC_CONTRACT = "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582" as const;
+const USDC_CONTRACT = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238" as const;
 const USDC_ABI = [
   {
     type: "function",
@@ -108,11 +108,11 @@ export default function PayInvoicePage() {
     setPaying(true);
     try {
       // Switch to Polygon Amoy
-      await wallet.switchChain(polygonAmoy.id);
+      await wallet.switchChain(sepolia.id);
 
       const provider = await wallet.getEthereumProvider();
       const walletClient = createWalletClient({
-        chain: polygonAmoy,
+        chain: sepolia,
         transport: custom(provider),
       });
 
@@ -248,7 +248,7 @@ export default function PayInvoicePage() {
               <span className="font-medium">
                 {parseFloat(invoice.amount).toFixed(2)} USDC
               </span>
-              <span>on Polygon</span>
+              <span>on Sepolia</span>
             </div>
           </div>
 

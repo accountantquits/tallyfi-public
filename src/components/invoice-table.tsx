@@ -185,7 +185,7 @@ function InvoiceRowDisplay({
   const [deleting, setDeleting] = useState(false);
   const displayNumber =
     invoice.xeroInvoiceNumber ?? `#${invoice.internalRef} (syncing…)`;
-  const chainLabel = invoice.payableChain === "polygon-amoy" ? "Polygon" : invoice.payableChain;
+  const chainLabel = invoice.payableChain === "sepolia" ? "Sepolia" : invoice.payableChain;
   const canDelete = invoice.status !== "PAID";
 
   const handleDelete = async () => {
