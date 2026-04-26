@@ -18,33 +18,58 @@ export async function GET() {
     }),
     db.xeroConnection.findUnique({
       where: { userId: user.id },
-      select: { usdcAccountCode: true, revenueAccountCode: true },
+      select: {
+        usdcAccountCode: true,
+        revenueAccountCode: true,
+        arAccountCode: true,
+        apAccountCode: true,
+        fxGainAccountCode: true,
+        fxLossAccountCode: true,
+      },
     }),
   ]);
 
   return NextResponse.json({
+    allAccounts: accounts,
     assetAccounts: accounts.filter((a) => ASSET_TYPES.includes(a.type)),
     revenueAccounts: accounts.filter((a) => REVENUE_TYPES.includes(a.type)),
     defaults: {
       assetAccountCode: xeroConn?.usdcAccountCode ?? "185",
-      revenueAccountCode: xeroConn?.revenueAccountCode ?? "200",
+      revenueAccountCode: xeroConn?.revenueAccountCode ?? "400",
+    },
+    defaultRules: {
+      arAccountCode: xeroConn?.arAccountCode ?? "120",
+      apAccountCode: xeroConn?.apAccountCode ?? "800",
+      fxGainAccountCode: xeroConn?.fxGainAccountCode ?? "820",
+      fxLossAccountCode: xeroConn?.fxLossAccountCode ?? "820",
     },
     totalSynced: accounts.length,
   });
 }
 
-// Update default account codes saved in XeroConnection
+// Update account codes saved in XeroConnection
 export async function PATCH(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await req.json() as { assetAccountCode?: string; revenueAccountCode?: string };
+  const body = await req.json() as {
+    assetAccountCode?: string;
+    revenueAccountCode?: string;
+    arAccountCode?: string;
+    apAccountCode?: string;
+    fxGainAccountCode?: string;
+    fxLossAccountCode?: string;
+  };
 
   await db.xeroConnection.update({
     where: { userId: user.id },
     data: {
-      ...(body.assetAccountCode && { usdcAccountCode: body.assetAccountCode }),
+      ...(body.assetAccountCode   && { usdcAccountCode:    body.assetAccountCode }),
       ...(body.revenueAccountCode && { revenueAccountCode: body.revenueAccountCode }),
+      ...(body.arAccountCode      && { arAccountCode:      body.arAccountCode }),
+      ...(body.apAccountCode      && { apAccountCode:      body.apAccountCode }),
+      ...(body.fxGainAccountCode  && { fxGainAccountCode:  body.fxGainAccountCode }),
+      ...(body.fxLossAccountCode  && { fxLossAccountCode:  body.fxLossAccountCode }),
     },
   });
 

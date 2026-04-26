@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { usePrivy } from "@privy-io/react-auth";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Info, Loader2, Unlink, Link2 } from "lucide-react";
+import { ChevronRight, Info, Loader2, RefreshCw, Unlink, Link2 } from "lucide-react";
 import { TopNav } from "@/components/top-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,8 +53,7 @@ const SECTIONS = [
   { id: "personal", label: "Personal" },
   { id: "company", label: "Company" },
   { id: "notifications", label: "Notifications" },
-  { id: "xero", label: "Xero" },
-  { id: "xero-accounts", label: "Xero Accounts" },
+  { id: "erp", label: "ERP" },
 ];
 
 export default function SettingsPage() {
@@ -142,10 +141,7 @@ export default function SettingsPage() {
                 }
               />
             )}
-            {active === "xero" && <XeroSection xero={data.xero} />}
-            {active === "xero-accounts" && (
-              <XeroAccountsSection connected={data.xero.connected} />
-            )}
+            {active === "erp" && <ErpSection xero={data.xero} />}
           </div>
         </div>
       </main>
@@ -515,10 +511,75 @@ function ToggleGroup({
   );
 }
 
-// ─── Xero ─────────────────────────────────────────────────────
+// ─── ERP ──────────────────────────────────────────────────────
 
-function XeroSection({ xero }: { xero: SettingsData["xero"] }) {
+interface XeroAcct { id: string; code: string; name: string; type: string }
+interface XeroAccountsData {
+  allAccounts: XeroAcct[];
+  assetAccounts: XeroAcct[];
+  revenueAccounts: XeroAcct[];
+  defaults: { assetAccountCode: string; revenueAccountCode: string };
+  defaultRules: { arAccountCode: string; apAccountCode: string; fxGainAccountCode: string; fxLossAccountCode: string };
+  totalSynced: number;
+}
+
+function ErpSection({ xero }: { xero: SettingsData["xero"] }) {
+  const [showConfig, setShowConfig] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [accountsData, setAccountsData] = useState<XeroAccountsData | null>(null);
+  const [arCode, setArCode] = useState("");
+  const [apCode, setApCode] = useState("");
+  const [fxGainCode, setFxGainCode] = useState("");
+  const [fxLossCode, setFxLossCode] = useState("");
+
+  const loadAccounts = () => {
+    fetch("/api/xero/accounts")
+      .then((r) => r.json())
+      .then((d: XeroAccountsData) => {
+        setAccountsData(d);
+        setArCode(d.defaultRules.arAccountCode);
+        setApCode(d.defaultRules.apAccountCode);
+        setFxGainCode(d.defaultRules.fxGainAccountCode);
+        setFxLossCode(d.defaultRules.fxLossAccountCode);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    if (xero.connected && showConfig) loadAccounts();
+  }, [xero.connected, showConfig]);
+
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/xero/sync-accounts", { method: "POST" });
+      const d = await res.json() as { synced: number };
+      toast.success(`Synced ${d.synced} accounts from Xero`);
+      loadAccounts();
+    } catch {
+      toast.error("Sync failed");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const saveRules = async () => {
+    setSaving(true);
+    try {
+      await fetch("/api/xero/accounts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ arAccountCode: arCode, apAccountCode: apCode, fxGainAccountCode: fxGainCode, fxLossAccountCode: fxLossCode }),
+      });
+      toast.success("Default rules saved");
+    } catch {
+      toast.error("Couldn't save");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const disconnect = async () => {
     if (!confirm("Disconnect Xero? Future invoices won't sync.")) return;
@@ -533,224 +594,107 @@ function XeroSection({ xero }: { xero: SettingsData["xero"] }) {
     }
   };
 
+  const allAccounts = accountsData?.allAccounts ?? [];
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-bold text-xl">
-          Xero connection
-        </CardTitle>
+        <CardTitle className="font-bold text-xl">ERP Integrations</CardTitle>
         <CardDescription>
-          Invoices and payments sync automatically to your Xero general
-          ledger.
+          Connect your accounting software to sync invoices and payments automatically.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {xero.connected ? (
-          <>
-            <div className="flex items-start justify-between gap-4 rounded-lg border bg-success-muted/60 p-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-success" />
-                  <span className="text-sm font-medium">Connected</span>
-                </div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  Linked to{" "}
-                  <span className="font-medium text-foreground">
-                    {xero.tenantName}
-                  </span>
-                </div>
-              </div>
+        {/* Xero integration row */}
+        <div className="flex items-center justify-between rounded-lg border p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#13B5EA]/10">
+              <span className="text-sm font-bold text-[#13B5EA]">X</span>
             </div>
-
-            <div className="rounded-lg border p-4">
-              <h4 className="text-sm font-semibold">Chart of accounts</h4>
-              <p className="mt-1 text-xs text-muted-foreground">
-                These GL accounts are used for automatic journal posting. Codes
-                match Xero's Demo Company defaults.
-              </p>
-              <dl className="mt-3 space-y-1.5 text-sm">
-                <AcctRow code="185" name="USDC Wallet (Current Asset)" />
-                <AcctRow code="200" name="Sales (Revenue)" />
-                <AcctRow code="610" name="Accounts Receivable" />
-                <AcctRow code="497" name="Realised Currency Gains/Losses" />
-              </dl>
+            <div>
+              <p className="text-sm font-semibold">Xero</p>
+              {xero.connected ? (
+                <p className="text-xs text-muted-foreground">
+                  Connected · <span className="text-foreground">{xero.tenantName}</span>
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">Not connected</p>
+              )}
             </div>
-
-            <div className="flex justify-end">
-              <Button
-                variant="outline"
-                onClick={disconnect}
-                disabled={disconnecting}
-              >
-                <Unlink className="h-4 w-4" />
-                Disconnect
-              </Button>
-            </div>
-          </>
-        ) : (
-          <div className="rounded-lg border border-dashed p-8 text-center">
-            <p className="text-sm text-muted-foreground">
-              Connect your Xero organization to start syncing invoices.
-            </p>
-            <Button
-              className="mt-4"
-              onClick={() => {
-                window.location.href = "/api/xero/connect";
-              }}
-            >
+          </div>
+          {xero.connected ? (
+            <Button variant="outline" size="sm" onClick={() => setShowConfig((v) => !v)}>
+              {showConfig ? "Hide" : "View Configuration"}
+              <ChevronRight className={cn("h-4 w-4 transition-transform", showConfig && "rotate-90")} />
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => { window.location.href = "/api/xero/connect"; }}>
               <Link2 className="h-4 w-4" />
-              Connect Xero
+              Connect
             </Button>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function AcctRow({ code, name }: { code: string; name: string }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="inline-flex w-10 justify-center rounded bg-muted px-2 py-0.5 font-mono text-xs">
-        {code}
-      </span>
-      <span className="text-sm">{name}</span>
-    </div>
-  );
-}
-
-// ─── Xero Accounts ────────────────────────────────────────────
-
-interface XeroAcct { id: string; code: string; name: string; type: string }
-interface XeroAccountsData {
-  assetAccounts: XeroAcct[];
-  revenueAccounts: XeroAcct[];
-  defaults: { assetAccountCode: string; revenueAccountCode: string };
-  totalSynced: number;
-}
-
-function XeroAccountsSection({ connected }: { connected: boolean }) {
-  const [data, setData] = useState<XeroAccountsData | null>(null);
-  const [syncing, setSyncing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [assetCode, setAssetCode] = useState("");
-  const [revenueCode, setRevenueCode] = useState("");
-
-  const load = () => {
-    fetch("/api/xero/accounts")
-      .then((r) => r.json())
-      .then((d: XeroAccountsData) => {
-        setData(d);
-        setAssetCode(d.defaults.assetAccountCode);
-        setRevenueCode(d.defaults.revenueAccountCode);
-      })
-      .catch(() => {});
-  };
-
-  useEffect(() => { if (connected) load(); }, [connected]);
-
-  const sync = async () => {
-    setSyncing(true);
-    try {
-      const res = await fetch("/api/xero/sync-accounts", { method: "POST" });
-      const d = await res.json() as { synced: number };
-      toast.success(`Synced ${d.synced} accounts from Xero`);
-      load();
-    } catch {
-      toast.error("Sync failed");
-    } finally {
-      setSyncing(false);
-    }
-  };
-
-  const saveDefaults = async () => {
-    setSaving(true);
-    try {
-      await fetch("/api/xero/accounts", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assetAccountCode: assetCode, revenueAccountCode: revenueCode }),
-      });
-      toast.success("Default accounts saved");
-    } catch {
-      toast.error("Couldn't save");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (!connected) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="font-bold text-xl">Xero Accounts</CardTitle>
-          <CardDescription>Connect Xero first to manage chart of accounts.</CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="font-bold text-xl">Xero Accounts</CardTitle>
-            <CardDescription>
-              Choose which Xero accounts to use by default when creating invoices.
-              {data && <span className="ml-1 text-xs">({data.totalSynced} accounts synced)</span>}
-            </CardDescription>
-          </div>
-          <Button variant="outline" size="sm" onClick={sync} disabled={syncing}>
-            {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {syncing ? "Syncing…" : "Refresh from Xero"}
-          </Button>
+          )}
         </div>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {!data || data.totalSynced === 0 ? (
-          <div className="rounded-lg border border-dashed p-6 text-center">
-            <p className="text-sm text-muted-foreground">No accounts synced yet.</p>
-            <Button className="mt-3" size="sm" onClick={sync} disabled={syncing}>
-              {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Sync from Xero
-            </Button>
-          </div>
-        ) : (
-          <>
-            <InfoBanner>
-              These are the <strong>default</strong> accounts used when creating invoices.
-              You can override them per invoice. AR and FX Gains/Losses accounts are fixed
-              and set in your Xero connection.
-            </InfoBanner>
 
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label>Default asset account <span className="text-xs text-muted-foreground">(where USDC receipt posts)</span></Label>
-                <Select value={assetCode} onChange={(e) => setAssetCode(e.target.value)}>
-                  {data.assetAccounts.map((a) => (
-                    <option key={a.id} value={a.code}>{a.code} — {a.name}</option>
-                  ))}
-                </Select>
+        {/* Configuration panel */}
+        {xero.connected && showConfig && (
+          <div className="space-y-6 rounded-lg border bg-muted/20 p-5">
+            {/* Sync */}
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold">Chart of accounts</p>
+                <p className="text-xs text-muted-foreground">
+                  {accountsData
+                    ? `${accountsData.totalSynced} accounts synced from Xero`
+                    : "Sync to load your accounts"}
+                </p>
               </div>
-
-              <div className="space-y-2">
-                <Label>Default revenue account <span className="text-xs text-muted-foreground">(where sales post)</span></Label>
-                <Select value={revenueCode} onChange={(e) => setRevenueCode(e.target.value)}>
-                  {data.revenueAccounts.map((a) => (
-                    <option key={a.id} value={a.code}>{a.code} — {a.name}</option>
-                  ))}
-                </Select>
-              </div>
-            </div>
-
-            <div className="flex justify-end">
-              <Button onClick={saveDefaults} disabled={saving}>
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Save defaults
+              <Button variant="outline" size="sm" onClick={sync} disabled={syncing}>
+                {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                {syncing ? "Syncing…" : "Sync accounts"}
               </Button>
             </div>
-          </>
+
+            {/* Default rules */}
+            {accountsData && accountsData.totalSynced > 0 && (
+              <div className="border-t pt-5">
+                <p className="mb-1 text-sm font-semibold">Default rules</p>
+                <p className="mb-4 text-xs text-muted-foreground">
+                  Fixed GL accounts used on every transaction. These do not change per invoice.
+                </p>
+                <div className="space-y-3">
+                  {[
+                    { label: "Accounts Receivable", value: arCode, set: setArCode },
+                    { label: "Accounts Payable",    value: apCode, set: setApCode },
+                    { label: "Realized Currency Gains", value: fxGainCode, set: setFxGainCode },
+                    { label: "Realized Currency Loss",  value: fxLossCode, set: setFxLossCode },
+                  ].map(({ label, value, set }) => (
+                    <div key={label} className="space-y-1.5">
+                      <Label className="text-xs">{label}</Label>
+                      <Select value={value} onChange={(e) => set(e.target.value)}>
+                        {allAccounts.map((a) => (
+                          <option key={a.id} value={a.code}>{a.code} — {a.name}</option>
+                        ))}
+                      </Select>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 flex justify-end">
+                  <Button onClick={saveRules} disabled={saving}>
+                    {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Save
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Disconnect */}
+            <div className="flex justify-end border-t pt-4">
+              <Button variant="outline" size="sm" onClick={disconnect} disabled={disconnecting}>
+                <Unlink className="h-4 w-4" />
+                {disconnecting ? "Disconnecting…" : "Disconnect Xero"}
+              </Button>
+            </div>
+          </div>
         )}
       </CardContent>
     </Card>

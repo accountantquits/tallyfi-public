@@ -83,11 +83,15 @@ model XeroConnection {
   refreshToken    String   @db.Text
   expiresAt       DateTime
 
-  // Cached Chart of Accounts codes — set once at connect time
+  // Per-invoice defaults (asset where crypto lands, revenue where sales post)
   usdcAccountCode    String @default("185")   // USDC Wallet (Current Asset)
   revenueAccountCode String @default("400")   // Sales (Revenue)
+
+  // Fixed default rules — apply to all transactions, configured in ERP settings
   arAccountCode      String @default("120")   // Accounts Receivable
-  fxLossAccountCode  String @default("820")   // Realized Currency Gains/Losses
+  apAccountCode      String @default("800")   // Accounts Payable
+  fxGainAccountCode  String @default("820")   // Realized Currency Gains
+  fxLossAccountCode  String @default("820")   // Realized Currency Loss
 
   lastSyncedAt    DateTime?
   createdAt       DateTime @default(now())
