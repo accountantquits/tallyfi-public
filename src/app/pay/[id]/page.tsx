@@ -8,6 +8,7 @@ import { createWalletClient, custom, parseUnits } from "viem";
 import { sepolia } from "viem/chains";
 import {
   ArrowUpRight,
+  Building2,
   CheckCircle2,
   Clock,
   Loader2,
@@ -72,6 +73,7 @@ export default function PayInvoicePage() {
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [sentTxHash, setSentTxHash] = useState<string | null>(null);
+  const [showBridgeNotice, setShowBridgeNotice] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -107,7 +109,6 @@ export default function PayInvoicePage() {
 
     setPaying(true);
     try {
-      // Switch to Polygon Amoy
       await wallet.switchChain(sepolia.id);
 
       const provider = await wallet.getEthereumProvider();
@@ -143,9 +144,7 @@ export default function PayInvoicePage() {
       setSentTxHash(txHash);
       toast.success("Payment sent! Waiting for confirmation…");
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Transaction failed";
-      // Surface a friendlier message for common errors
+      const msg = err instanceof Error ? err.message : "Transaction failed";
       if (msg.includes("insufficient")) {
         toast.error("Insufficient USDC balance in your wallet.");
       } else if (msg.includes("rejected") || msg.includes("denied")) {
@@ -176,12 +175,11 @@ export default function PayInvoicePage() {
   }
 
   const isPaid = invoice.status === "PAID";
-  const issuerLabel =
-    invoice.issuerCompany || invoice.issuerName || "The issuer";
+  const issuerLabel = invoice.issuerCompany || invoice.issuerName || "The issuer";
 
   return (
     <div className="min-h-screen bg-background paper-grain">
-      {/* Minimal top bar — this page is public, no full nav */}
+      {/* Minimal top bar */}
       <header className="border-b">
         <div className="container flex h-16 items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -221,9 +219,7 @@ export default function PayInvoicePage() {
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Invoice from
                 </div>
-                <div className="mt-1 font-bold text-2xl">
-                  {issuerLabel}
-                </div>
+                <div className="mt-1 font-bold text-2xl">{issuerLabel}</div>
               </div>
               <div className="text-right">
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -258,15 +254,9 @@ export default function PayInvoicePage() {
           <div className="border-t px-8 py-6">
             <dl className="grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
               <Detail label="Description" value={invoice.description} />
-              <Detail
-                label="Issued"
-                value={formatInvoiceDate(invoice.createdAt)}
-              />
+              <Detail label="Issued" value={formatInvoiceDate(invoice.createdAt)} />
               {invoice.dueDate && (
-                <Detail
-                  label="Due"
-                  value={formatInvoiceDate(invoice.dueDate)}
-                />
+                <Detail label="Due" value={formatInvoiceDate(invoice.dueDate)} />
               )}
               <Detail
                 label="Billed to"
@@ -299,7 +289,7 @@ export default function PayInvoicePage() {
 
           {/* CTA */}
           {!isPaid && (
-            <div className="border-t bg-muted/40 px-8 py-6">
+            <div className="border-t bg-muted/40 px-8 py-6 space-y-5">
               {sentTxHash ? (
                 <div className="space-y-3 text-center">
                   <div className="flex items-center justify-center gap-2 text-sm font-medium text-success">
@@ -316,43 +306,120 @@ export default function PayInvoicePage() {
                     <ArrowUpRight className="h-3 w-3" />
                   </a>
                 </div>
-              ) : !ready ? (
-                <Button className="w-full" size="lg" disabled>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Loading…
-                </Button>
-              ) : !externalWallet ? (
-                <Button className="w-full" size="lg" onClick={connectWallet}>
-                  Connect wallet to pay
-                </Button>
               ) : (
                 <>
-                  <Button
-                    className="w-full"
-                    size="lg"
-                    onClick={handlePay}
-                    disabled={paying}
-                  >
-                    {paying ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Sending payment…
-                      </>
-                    ) : (
-                      <>Pay {parseFloat(invoice.amount).toFixed(2)} USDC</>
+                  {/* ── Payment method selector ── */}
+                  <div>
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Payment method
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {/* Option A — Pay in crypto (active) */}
+                      <div className="relative flex cursor-default flex-col gap-2 rounded-xl border-2 border-primary bg-primary/5 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <UsdcIcon className="h-6 w-6 shrink-0" />
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                            Active
+                          </span>
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold">Pay in crypto</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            Send USDC directly from your wallet
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Option B — Pay via Bridge (coming soon) */}
+                      <div
+                        className="relative flex cursor-not-allowed flex-col gap-2 rounded-xl border border-border bg-muted/30 p-4 opacity-70"
+                        onClick={() => setShowBridgeNotice((v) => !v)}
+                        style={{ cursor: "pointer" }}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <Building2 className="h-6 w-6 shrink-0 text-muted-foreground" />
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                            Coming soon
+                          </span>
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold">Pay with fiat via Bridge</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            Pay with your bank account or card. We convert to crypto automatically.
+                          </p>
+                          <p className="mt-1.5 text-xs text-muted-foreground/70">
+                            Powered by Bridge.xyz
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bridge coming-soon notice */}
+                    {showBridgeNotice && (
+                      <div className="mt-3 rounded-xl border bg-card p-4">
+                        <p className="text-sm font-semibold">🔜 Coming soon</p>
+                        <p className="mt-1.5 text-sm text-muted-foreground">
+                          Fiat payments via Bridge are coming to TallyFi. Your invoice
+                          issuer will be notified when this is available.
+                        </p>
+                        <button
+                          onClick={() => setShowBridgeNotice(false)}
+                          className="mt-3 text-xs text-muted-foreground underline hover:text-foreground"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
                     )}
-                  </Button>
-                  <p className="mt-2 text-center text-xs text-muted-foreground">
-                    Paying from{" "}
-                    <span className="font-mono">{shortenAddress(externalWallet.address, 6)}</span>
-                  </p>
+                  </div>
+
+                  {/* ── Pay button ── */}
+                  {!ready ? (
+                    <Button className="w-full" size="lg" disabled>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Loading…
+                    </Button>
+                  ) : !externalWallet ? (
+                    <Button className="w-full" size="lg" onClick={connectWallet}>
+                      Connect wallet to pay
+                    </Button>
+                  ) : (
+                    <>
+                      <Button
+                        className="w-full"
+                        size="lg"
+                        onClick={handlePay}
+                        disabled={paying}
+                      >
+                        {paying ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Sending payment…
+                          </>
+                        ) : (
+                          <>Pay {parseFloat(invoice.amount).toFixed(2)} USDC</>
+                        )}
+                      </Button>
+                      <p className="text-center text-xs text-muted-foreground">
+                        Paying from{" "}
+                        <span className="font-mono">
+                          {shortenAddress(externalWallet.address, 6)}
+                        </span>
+                      </p>
+                    </>
+                  )}
+
+                  {/* ── Footer security line ── */}
+                  <div className="space-y-1 text-center">
+                    <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                      <ShieldCheck className="h-3 w-3" />
+                      Secured by Privy · Sends USDC on Sepolia
+                    </p>
+                    <p className="text-xs text-muted-foreground/70">
+                      Want to pay with your bank account?{" "}
+                      Fiat payments via Bridge coming soon.
+                    </p>
+                  </div>
                 </>
-              )}
-              {!sentTxHash && (
-                <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                  <ShieldCheck className="h-3 w-3" />
-                  Secured by Privy · Sends USDC on Sepolia
-                </p>
               )}
             </div>
           )}
@@ -382,12 +449,7 @@ function Detail({
       <dt className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </dt>
-      <dd
-        className={cn(
-          "mt-1 text-foreground",
-          mono && "font-mono text-xs"
-        )}
-      >
+      <dd className={cn("mt-1 text-foreground", mono && "font-mono text-xs")}>
         {value}
       </dd>
     </div>
