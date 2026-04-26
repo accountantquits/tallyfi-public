@@ -61,8 +61,12 @@ interface PublicInvoice {
 export default function PayInvoicePage() {
   const params = useParams();
   const id = params?.id as string;
-  const { ready, authenticated, login } = usePrivy();
+  const { ready, connectWallet } = usePrivy();
   const { wallets } = useWallets();
+
+  // Only ever use external wallets (MetaMask, Coinbase, WalletConnect, etc.)
+  // Never use the Privy embedded wallet — the customer brings their own.
+  const externalWallet = wallets.find((w) => w.walletClientType !== "privy") ?? null;
 
   const [invoice, setInvoice] = useState<PublicInvoice | null>(null);
   const [loading, setLoading] = useState(true);
@@ -93,22 +97,13 @@ export default function PayInvoicePage() {
   }, [id, invoice]);
 
   const handlePay = async () => {
-    if (!authenticated) {
-      login();
-      return;
-    }
     if (!invoice) return;
-
-    // Prefer any external wallet (MetaMask, Coinbase, etc.) over the Privy embedded wallet.
-    // The embedded wallet is auto-created on email login but usually has no USDC.
-    const wallet =
-      wallets.find((w) => w.walletClientType !== "privy") ??
-      wallets.find((w) => w.walletClientType === "privy") ??
-      wallets[0];
-    if (!wallet) {
-      toast.error("No wallet found — please sign in again.");
+    if (!externalWallet) {
+      toast.error("Please connect your wallet first.");
       return;
     }
+
+    const wallet = externalWallet;
 
     setPaying(true);
     try {
@@ -193,9 +188,9 @@ export default function PayInvoicePage() {
             <Image src="/logo-icon.png" alt="TallyFi icon" width={28} height={28} className="shrink-0" />
             <Image src="/logo-wordmark.png" alt="TallyFi" width={80} height={24} className="shrink-0" />
           </div>
-          {!authenticated && (
-            <Button variant="ghost" size="sm" onClick={login}>
-              Sign in
+          {!externalWallet && (
+            <Button variant="ghost" size="sm" onClick={connectWallet}>
+              Connect wallet
             </Button>
           )}
         </div>
@@ -326,9 +321,9 @@ export default function PayInvoicePage() {
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Loading…
                 </Button>
-              ) : !authenticated ? (
-                <Button className="w-full" size="lg" onClick={login}>
-                  Sign in to pay
+              ) : !externalWallet ? (
+                <Button className="w-full" size="lg" onClick={connectWallet}>
+                  Connect wallet to pay
                 </Button>
               ) : (
                 <>
@@ -347,24 +342,10 @@ export default function PayInvoicePage() {
                       <>Pay {parseFloat(invoice.amount).toFixed(2)} USDC</>
                     )}
                   </Button>
-                  {/* Show which wallet will be used */}
-                  {wallets.length > 0 && (() => {
-                    const activeWallet =
-                      wallets.find((w) => w.walletClientType !== "privy") ??
-                      wallets.find((w) => w.walletClientType === "privy") ??
-                      wallets[0];
-                    return activeWallet ? (
-                      <p className="mt-2 text-center text-xs text-muted-foreground">
-                        Paying from{" "}
-                        <span className="font-mono">
-                          {shortenAddress(activeWallet.address, 6)}
-                        </span>
-                        {activeWallet.walletClientType === "privy" && (
-                          <span className="ml-1">(embedded wallet — connect MetaMask to use a different one)</span>
-                        )}
-                      </p>
-                    ) : null;
-                  })()}
+                  <p className="mt-2 text-center text-xs text-muted-foreground">
+                    Paying from{" "}
+                    <span className="font-mono">{shortenAddress(externalWallet.address, 6)}</span>
+                  </p>
                 </>
               )}
               {!sentTxHash && (
