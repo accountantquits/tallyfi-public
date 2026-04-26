@@ -1,283 +1,240 @@
 # TallyFi
 
-> Crypto-native invoicing with automatic Xero bookkeeping. Create an invoice, it posts to your general ledger. Customer pays in USDC, debtors clear automatically.
+> Crypto-native invoicing with automatic ERP bookkeeping. Create an invoice, it posts to your general ledger. Customer pays in USDC, debtors clear automatically.
 
-**Built for a 3-day hackathon. Demo-ready, not production-ready.**
+**Submitted to [The Accountant Quits Hackathon](https://hackathon.theaccountantquits.com/)**
 
 ---
 
 ## The Magic Moment
 
-1. Issuer creates invoice in TallyFi → Xero auto-posts `Dr Debtors / Cr Revenue`
-2. Customer pays in USDC on Polygon via a payment link
-3. On-chain confirmation triggers → Xero auto-posts `Dr USDC / Cr Debtors`
-4. Both parties get email notifications
+1. Issuer creates invoice in TallyFi → Xero auto-posts `Dr Accounts Receivable / Cr Revenue`
+2. Customer pays in USDC via a payment link — from any wallet (MetaMask, Coinbase, etc.)
+3. On-chain confirmation triggers an Alchemy webhook → Xero auto-posts `Dr USDC Wallet / Cr Accounts Receivable`
+4. Both parties receive email notifications via SendGrid
 
-No clearing account. No manual journal entries. No reconciliation headaches.
+No clearing accounts. No manual journal entries. No reconciliation headaches.
+
+---
+
+## Features
+
+- **Invoice management** — create, send, and track invoices with line items and tax
+- **Client contacts** — save client details with default sales accounts per client
+- **Xero integration** — full OAuth 2.0, chart of accounts sync, per-invoice account overrides, configurable default rules (AR, AP, FX Gains/Loss)
+- **USDC payments** — customer connects their own wallet (MetaMask, WalletConnect, etc.) and pays directly
+- **Automatic reconciliation** — Alchemy webhook detects the on-chain transfer and posts the Xero payment entry with the tx hash as reference
+- **USDC depeg tracking** — captures USDC price at payment and posts any FX adjustment
+- **Transactional emails** — SendGrid emails to issuer and customer on invoice creation and payment
+- **Payment method selector** — crypto (active) and fiat via Bridge (coming soon)
+- **ERP settings** — Xero connected; QuickBooks and Rillet coming soon
 
 ---
 
 ## Tech Stack
 
 | Layer | Tool |
-|------|------|
-| Frontend | Next.js 14 (App Router), TypeScript, Tailwind, shadcn/ui |
-| Database | PostgreSQL (Supabase) + Prisma |
-| Auth + Wallets | Privy (email login creates embedded wallet) |
-| Blockchain | viem + wagmi, Polygon Amoy testnet |
-| Payment detection | Alchemy webhooks |
+|-------|------|
+| Frontend | Next.js 14 (App Router), TypeScript, Tailwind CSS, shadcn/ui |
+| Database | PostgreSQL (Supabase) + Prisma ORM |
+| Auth + Wallet connection | Privy |
+| Blockchain | viem, Ethereum Sepolia testnet |
+| Payment detection | Alchemy Address Activity webhooks |
 | Accounting | Xero API (OAuth 2.0) |
 | Email | SendGrid |
 | Hosting | Vercel |
 
 ---
 
-## ⚡ Setup Checklist (Do This in Parallel While Code Is Being Written)
+## Getting Started
 
-Work through these in order. Total time: **~2-3 hours**. You'll collect credentials and paste them into `.env.local` at the end.
+### Prerequisites
 
-### 1. Vercel + GitHub (5 min)
+- Node.js 18+
+- A [Supabase](https://supabase.com) project (free tier works)
+- A [Privy](https://privy.io) app
+- An [Alchemy](https://alchemy.com) account
+- A [Xero](https://developer.xero.com) developer app + a Xero organisation to test with
+- A [SendGrid](https://sendgrid.com) account with a verified sender email
+- A MetaMask wallet with Sepolia ETH and USDC for testing
 
-- [ ] Create a GitHub repo named `tallyfi` (private is fine)
-- [ ] Sign up / log into [vercel.com](https://vercel.com)
-- [ ] Install Vercel CLI: `npm i -g vercel` (we'll deploy via CLI once code exists)
-
-### 2. Supabase Database (10 min)
-
-- [ ] Sign up at [supabase.com](https://supabase.com)
-- [ ] Create new project — name it `tallyfi`, pick a region close to you
-- [ ] Save the database password somewhere safe
-- [ ] Once provisioned, go to **Project Settings → Database → Connection string → URI**
-- [ ] Copy the `postgres://...` connection string
-- [ ] Save as `DATABASE_URL` (you'll paste into .env later)
-
-### 3. Privy (Auth + Wallets) (15 min)
-
-- [ ] Sign up at [privy.io](https://privy.io)
-- [ ] Create new app — name it `TallyFi`
-- [ ] In the dashboard: **Login Methods** → enable **Email** and **Wallet**
-- [ ] **Embedded Wallets** → enable "Create on login" for users without wallets
-- [ ] **Configuration → Allowed Domains** → add `http://localhost:3000` and your future Vercel URL
-- [ ] Copy **App ID** → save as `NEXT_PUBLIC_PRIVY_APP_ID`
-- [ ] Copy **App Secret** → save as `PRIVY_APP_SECRET`
-
-### 4. Alchemy (RPC + Webhooks) (15 min)
-
-- [ ] Sign up at [alchemy.com](https://alchemy.com)
-- [ ] Create new app: **Chain: Polygon**, **Network: Polygon Amoy**
-- [ ] Copy the **HTTPS URL** → save as `POLYGON_AMOY_RPC_URL`
-- [ ] Copy the **API Key** → save as `ALCHEMY_API_KEY`
-- [ ] **Webhooks** tab → we'll configure this AFTER deployment (needs public URL)
-
-### 5. Xero Developer App (20 min) ⭐ CRITICAL
-
-- [ ] Sign up at [developer.xero.com](https://developer.xero.com)
-- [ ] **My Apps → New app**
-  - App name: `TallyFi`
-  - Integration type: **Web app**
-  - Company or application URL: `http://localhost:3000`
-  - OAuth 2.0 redirect URI: `http://localhost:3000/api/xero/callback`
-- [ ] After creation, go to **Configuration** tab
-- [ ] Copy **Client ID** → save as `XERO_CLIENT_ID`
-- [ ] Generate + copy **Client Secret** → save as `XERO_CLIENT_SECRET`
-- [ ] We'll add the production redirect URI after Vercel deploy
-
-### 6. Xero Demo Company Setup (20 min) ⭐ CRITICAL
-
-This is the account the app will post to during the demo.
-
-- [ ] Go to [go.xero.com](https://go.xero.com) → sign in with the same account
-- [ ] Top-left org switcher → **My Xero** → **Try the demo company**
-- [ ] Once inside Demo Company, go to **Accounting → Chart of Accounts**
-- [ ] Click **Add Account**:
-  - Account Type: **Current Asset**
-  - Code: `185`
-  - Name: `USDC Wallet`
-  - Description: `USDC stablecoin holdings across all chains`
-  - Tax: **No Tax** (or `Tax Exempt`)
-  - ✅ **Enable payments to this account** ← critical, do not skip
-  - Save
-- [ ] Verify the account appears in the list and shows "Payments enabled"
-
-### 7. SendGrid (15 min)
-
-- [ ] Log into [sendgrid.com](https://sendgrid.com)
-- [ ] **Settings → API Keys → Create API Key**
-  - Name: `TallyFi`
-  - Permissions: **Full Access** (for hackathon simplicity)
-- [ ] Copy the key immediately → save as `SENDGRID_API_KEY`
-- [ ] **Settings → Sender Authentication → Single Sender Verification**
-  - Add and verify your email address (you'll send FROM this address)
-  - Save as `SENDGRID_FROM_EMAIL`
-- [ ] (Skip domain authentication for hackathon — single sender is enough)
-
-### 8. Test Wallet + Testnet Funds (10 min)
-
-You need one wallet to act as the issuer's receiving address during the demo.
-
-- [ ] Create a new MetaMask wallet (or use a spare one — **do not use a wallet with real funds**)
-- [ ] Save the wallet address → this will be your demo `ISSUER_WALLET_ADDRESS`
-- [ ] Add Polygon Amoy network to MetaMask:
-  - Network name: `Polygon Amoy`
-  - RPC URL: `https://rpc-amoy.polygon.technology/`
-  - Chain ID: `80002`
-  - Symbol: `MATIC`
-- [ ] Get testnet MATIC from [faucet.polygon.technology](https://faucet.polygon.technology/) (select Amoy)
-- [ ] Get testnet USDC from [faucet.circle.com](https://faucet.circle.com/) (select Polygon Amoy)
-- [ ] Verify both show up in MetaMask (you may need to import the USDC token: contract `0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582`)
-
----
-
-## 📝 Environment Variables
-
-Once you've collected everything above, create `.env.local` in the project root:
+### 1. Clone the repo
 
 ```bash
-# Database
-DATABASE_URL="postgres://postgres.xxx:password@aws-0-region.pooler.supabase.com:6543/postgres"
-DIRECT_URL="postgres://postgres.xxx:password@aws-0-region.pooler.supabase.com:5432/postgres"
+git clone https://github.com/accountantquits/tallyfi.git
+cd tallyfi
+npm install
+```
 
-# Privy (Auth + Wallets)
-NEXT_PUBLIC_PRIVY_APP_ID="clxxx..."
-PRIVY_APP_SECRET="xxx..."
+### 2. Set up environment variables
 
-# Alchemy (Polygon Amoy)
-POLYGON_AMOY_RPC_URL="https://polygon-amoy.g.alchemy.com/v2/YOUR_KEY"
-ALCHEMY_API_KEY="xxx..."
-ALCHEMY_WEBHOOK_SIGNING_KEY=""  # fill in after webhook is created
+```bash
+cp .env.example .env.local
+# Fill in every value — see the table below
+```
 
-# Xero
-XERO_CLIENT_ID="xxx..."
-XERO_CLIENT_SECRET="xxx..."
-XERO_REDIRECT_URI="http://localhost:3000/api/xero/callback"
+### 3. Push the database schema
 
-# SendGrid
-SENDGRID_API_KEY="SG.xxx..."
-SENDGRID_FROM_EMAIL="you@example.com"
-SENDGRID_FROM_NAME="TallyFi"
+```bash
+npx dotenv-cli -e .env.local -- npx prisma db push
+```
 
-# App config
-NEXT_PUBLIC_APP_URL="http://localhost:3000"
-ISSUER_WALLET_ADDRESS="0xYourTestWalletAddress"  # hardcoded receiver for MVP
+### 4. Run locally
 
-# USDC on Polygon Amoy
-NEXT_PUBLIC_USDC_CONTRACT_ADDRESS="0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582"
-NEXT_PUBLIC_CHAIN_ID="80002"
+```bash
+npm run dev
+# → http://localhost:3000
 ```
 
 ---
 
-## 🏃 Running Locally (after code is delivered)
+## Environment Variables
+
+| Variable | Where to get it |
+|----------|----------------|
+| `DATABASE_URL` | Supabase → Project Settings → Database → Connection string (Transaction pooler, port 6543) |
+| `DIRECT_URL` | Supabase → Project Settings → Database → Connection string (Direct, port 5432) |
+| `NEXT_PUBLIC_PRIVY_APP_ID` | privy.io → your app → Settings |
+| `PRIVY_APP_SECRET` | privy.io → your app → Settings |
+| `ALCHEMY_API_KEY` | alchemy.com → your app → API Key |
+| `ALCHEMY_WEBHOOK_SIGNING_KEY` | Alchemy → Webhooks → your webhook → Signing Key (set up after deploy) |
+| `XERO_CLIENT_ID` | developer.xero.com → My Apps → your app → Configuration |
+| `XERO_CLIENT_SECRET` | developer.xero.com → My Apps → your app → Configuration |
+| `XERO_REDIRECT_URI` | Must match exactly what is registered in your Xero app |
+| `SENDGRID_API_KEY` | sendgrid.com → Settings → API Keys |
+| `SENDGRID_FROM_EMAIL` | A verified Single Sender address in SendGrid |
+| `ISSUER_WALLET_ADDRESS` | The wallet address that receives USDC payments |
+
+See `.env.example` for the full list with inline comments.
+
+---
+
+## Xero Setup
+
+For invoices to sync correctly, create a **USDC account** in your Xero chart of accounts:
+
+1. Xero → Accounting → Chart of Accounts → Add Account
+2. Account Type: **Current Asset**
+3. Code: `185` (you can change this later in Settings → ERP)
+4. Name: `USDC Wallet`
+5. Tax: **No Tax / Tax Exempt**
+6. Tick **Enable payments to this account** ← required, do not skip
+7. Save
+
+Then connect TallyFi to Xero via **Settings → ERP → Xero → Connect** and sync your accounts.
+
+---
+
+## Alchemy Webhook Setup
+
+TallyFi detects on-chain USDC payments via an Alchemy Address Activity webhook.
+
+1. Deploy to Vercel first (you need a public URL)
+2. Alchemy → Webhooks → Create Webhook
+   - Type: **Address Activity**
+   - Network: **Ethereum Sepolia**
+   - Address: your `ISSUER_WALLET_ADDRESS`
+   - Webhook URL: `https://yourdomain.vercel.app/api/webhooks/alchemy`
+3. Copy the **Signing Key** → add as `ALCHEMY_WEBHOOK_SIGNING_KEY` in Vercel env vars
+4. Redeploy
+
+---
+
+## Deploying to Vercel
 
 ```bash
-pnpm install
-pnpm prisma db push       # create tables in Supabase
-pnpm dev                  # http://localhost:3000
+npx vercel   # first time
+git push     # subsequent deploys via GitHub integration
 ```
 
-### What works after Round 2
+Add all `.env.local` values to Vercel → Project Settings → Environment Variables.
 
-✅ Sign in / sign up via Privy
-✅ Landing page, dashboard, new invoice form, settings, public payment page
-✅ Create invoice (saved to DB, **not yet** synced to Xero)
-✅ Edit personal/company/notification settings
-✅ Connect Xero via OAuth (token storage works; invoice sync comes Round 3)
-✅ Public payment page renders with full invoice details
-
-### What doesn't work yet (intentional — comes in later rounds)
-
-❌ Invoice actually syncs to Xero with `Dr Debtors / Cr Revenue` → **Round 3**
-❌ "Pay" button on payment page sends USDC → **Round 4**
-❌ Alchemy webhook clears invoice in Xero with `Dr USDC / Cr Debtors` → **Round 4**
-❌ SendGrid emails to customer + issuer → **Round 4**
-
+Update `XERO_REDIRECT_URI` to your Vercel URL and add it to your Xero developer app's OAuth redirect URIs.
 
 ---
 
-## 🎯 Demo Script
-
-1. **Open dashboard** → empty state, "Connect Xero" button prominent
-2. **Click Connect Xero** → OAuth flow → return to dashboard (org name displayed)
-3. **Click New Invoice** → fill form (vendor email, amount, description) → Submit
-4. **Show the dashboard** → invoice appears with "Awaiting Payment" status
-5. **Cut to Xero tab** → refresh Accounting → Sales → **invoice is there with `Dr Debtors $X / Cr Revenue $X`** ✨
-6. **Open the customer email** → click payment link
-7. **On payment page** → connect wallet → click Pay USDC → confirm in MetaMask
-8. **Cut back to dashboard** → status flips to **Paid** (live via polling/realtime)
-9. **Cut to Xero tab** → refresh → **invoice shows as PAID, with the payment line `Dr USDC Wallet / Cr Debtors`** ✨✨
-10. **Close with the pitch**: "Today this works on Polygon with USDC. Next: any EVM chain, any stablecoin, with cross-chain bridging via LI.FI. And QuickBooks."
-
-**Record this as a backup video on Day 2 evening in case live demo fails.**
-
----
-
-## 📁 Project Structure (what will be generated)
+## Project Structure
 
 ```
 tallyfi/
-├── README.md                    # this file
-├── package.json
-├── .env.example
-├── .env.local                   # you create this
-├── next.config.js
-├── tailwind.config.ts
-├── tsconfig.json
 ├── prisma/
-│   └── schema.prisma
+│   └── schema.prisma          # Database models
+├── public/                    # Logos, favicons
 ├── src/
 │   ├── app/
-│   │   ├── layout.tsx
-│   │   ├── page.tsx             # landing page
-│   │   ├── dashboard/page.tsx   # invoice dashboard
-│   │   ├── invoices/new/page.tsx
-│   │   ├── pay/[id]/page.tsx    # customer payment page
+│   │   ├── page.tsx           # Landing page
+│   │   ├── dashboard/         # Invoice dashboard
+│   │   ├── invoices/
+│   │   │   ├── new/           # Create invoice form
+│   │   │   └── [id]/          # Invoice detail view
+│   │   ├── contacts/          # Client contact management
+│   │   ├── bills/             # Bills (payables)
+│   │   ├── pay/[id]/          # Public payment page (no auth required)
+│   │   ├── settings/          # User, company, ERP settings
 │   │   └── api/
-│   │       ├── invoices/route.ts
-│   │       ├── xero/{connect,callback,status}/route.ts
-│   │       └── webhooks/alchemy/route.ts
+│   │       ├── contacts/      # CRUD contacts
+│   │       ├── invoices/      # Create, list, get invoices
+│   │       ├── settings/      # Personal, company, notifications
+│   │       ├── webhooks/
+│   │       │   └── alchemy/   # On-chain payment detection
+│   │       └── xero/          # OAuth, sync, account management
 │   ├── components/
-│   │   ├── ui/                  # shadcn/ui
+│   │   ├── ui/                # shadcn/ui primitives
+│   │   ├── contact-form.tsx
 │   │   ├── invoice-table.tsx
-│   │   ├── invoice-form.tsx
-│   │   ├── connect-xero-button.tsx
-│   │   └── pay-button.tsx
-│   ├── lib/
-│   │   ├── db.ts
-│   │   ├── xero.ts
-│   │   ├── email.ts
-│   │   ├── privy.ts
-│   │   └── utils.ts
-│   └── styles/globals.css
-└── scripts/
-    └── setup-alchemy-webhook.ts
+│   │   ├── top-nav.tsx
+│   │   └── usdc-icon.tsx
+│   └── lib/
+│       ├── db.ts              # Prisma client
+│       ├── privy.ts           # Server-side auth helper
+│       ├── sendgrid.ts        # Email templates
+│       ├── utils.ts
+│       └── xero.ts            # Xero API calls
+└── .env.example
 ```
 
 ---
 
-## 🐛 Troubleshooting
+## Payment Flow
+
+```
+Customer opens /pay/[id]
+        │
+        ▼
+Clicks "Connect wallet to pay" → connects MetaMask / WalletConnect / etc.
+        │
+        ▼
+Clicks "Pay X USDC"
+        │
+        ├── PATCH /api/invoices/[id]  ← registers payer wallet before tx fires
+        ▼
+writeContract() → USDC transfer on Sepolia
+        │
+        ▼
+Alchemy webhook → POST /api/webhooks/alchemy
+        │
+        ├── Match invoice (Tier 1: payer wallet exact match, Tier 2: amount fallback)
+        ├── Mark invoice PAID in DB
+        ├── POST payment to Xero (Dr USDC Wallet / Cr AR) with tx hash as Reference
+        └── Send confirmation emails to issuer + customer via SendGrid
+```
+
+---
+
+## Troubleshooting
 
 **Xero OAuth fails with "unauthorized_client"**
-→ Make sure redirect URI in `.env` exactly matches the one in Xero developer portal (trailing slashes matter)
+The redirect URI in `.env.local` must match exactly what is registered in your Xero developer app — trailing slashes matter.
 
 **Webhook never fires**
-→ Alchemy webhooks need a public URL. During dev, use `ngrok http 3000` and register the ngrok URL in Alchemy's webhook config. After deploy, update to Vercel URL.
+You need a public URL. During local dev, use `ngrok http 3000` and register the ngrok URL in Alchemy. After deploying to Vercel, update to your Vercel URL.
 
 **"Payments to this account not enabled" error from Xero**
-→ Go back to Chart of Accounts and verify the USDC account (code 185) has "Enable payments to this account" ticked
+Edit the USDC account in Xero Chart of Accounts and tick "Enable payments to this account".
 
-**USDC transfer fails in MetaMask**
-→ Check you have MATIC for gas on Polygon Amoy, and that you imported USDC as a token
-
----
-
-## 🎤 Judging Pitch (60 seconds)
-
-> "Crypto businesses today have a bookkeeping problem. They use tools like Request Finance to invoice clients in USDC, but when payment lands, a junior accountant has to manually journal it into Xero. They usually get it wrong — dumping everything into a clearing account that never reconciles.
->
-> TallyFi fixes this. One click creates an invoice that's simultaneously on-chain *and* in your general ledger. When the customer pays in USDC, our Alchemy webhook picks up the transfer and posts the payment to Xero with the exact right journal entry — debtors clear, USDC asset increases, no clearing accounts, no manual work.
->
-> We've solved the last mile of crypto payments: the accounting."
+**USDC transfer fails on pay page**
+Check you have Sepolia ETH for gas and Sepolia USDC in your wallet. Contract address: `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`. Get Sepolia ETH from [sepoliafaucet.com](https://sepoliafaucet.com).
 
 ---
 
-Built with ☕ and stubbornness in 3 days.
+Built in 3 days for [The Accountant Quits Hackathon](https://hackathon.theaccountantquits.com/).
