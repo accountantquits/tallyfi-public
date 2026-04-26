@@ -88,18 +88,47 @@ export async function createXeroInvoice(params: {
   revenueAccountCode: string;
   customerName: string;
   customerEmail: string;
+  customerCompany?: string | null;
+  // Address fields
+  addressLine1?: string | null;
+  addressLine2?: string | null;
+  city?: string | null;
+  state?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
   description: string;
   amount: number;         // total in USD
   issueDate: string;      // YYYY-MM-DD
   dueDate?: string;       // YYYY-MM-DD
 }): Promise<{ xeroInvoiceId: string; xeroInvoiceNumber: string }> {
+  // Xero contact name: prefer company name, fall back to person name
+  const contactName = params.customerCompany || params.customerName;
+
+  // Build address block only if we have at least one field
+  const hasAddress = params.addressLine1 || params.city || params.postalCode || params.country;
+  const addresses = hasAddress
+    ? [
+        {
+          AddressType: "STREET",
+          AddressLine1: params.addressLine1 ?? "",
+          AddressLine2: params.addressLine2 ?? "",
+          City: params.city ?? "",
+          Region: params.state ?? "",
+          PostalCode: params.postalCode ?? "",
+          Country: params.country ?? "",
+        },
+      ]
+    : undefined;
+
   const body = {
     Invoices: [
       {
         Type: "ACCREC",
         Contact: {
-          Name: params.customerName,
+          Name: contactName,
           EmailAddress: params.customerEmail,
+          FirstName: params.customerCompany ? undefined : params.customerName.split(" ")[0],
+          ...(addresses && { Addresses: addresses }),
         },
         LineItems: [
           {

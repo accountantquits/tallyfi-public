@@ -101,12 +101,25 @@ export async function POST(req: NextRequest) {
         const today = new Date().toISOString().split("T")[0];
         // Use per-invoice revenue account if chosen, else fall back to connection default
         const effectiveRevenueCode = revenueAccountCode ?? xeroConn.revenueAccountCode;
+
+        // Look up contact record for address details
+        const contact = await db.contact.findFirst({
+          where: { userId: user.id, email: customerEmail.toLowerCase() },
+        });
+
         const result = await createXeroInvoice({
           accessToken: token.accessToken,
           tenantId: token.tenantId,
           revenueAccountCode: effectiveRevenueCode,
           customerName: customerName,
           customerEmail: customerEmail,
+          customerCompany: customerCompany ?? contact?.companyName ?? null,
+          addressLine1: contact?.addressLine1 ?? null,
+          addressLine2: contact?.addressLine2 ?? null,
+          city: contact?.city ?? null,
+          state: contact?.state ?? null,
+          postalCode: contact?.postalCode ?? null,
+          country: contact?.country ?? null,
           description,
           amount: parseFloat(amount),
           issueDate: today,
