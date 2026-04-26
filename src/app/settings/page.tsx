@@ -607,70 +607,39 @@ function ErpSection({ xero }: { xero: SettingsData["xero"] }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Xero integration row */}
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border">
-              <Image src="/xero-logo.png" alt="Xero" width={28} height={28} className="object-contain" />
+        <div className="rounded-lg border">
+          <div className="flex items-center justify-between p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border">
+                <Image src="/xero-logo.png" alt="Xero" width={28} height={28} className="object-contain" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold">Xero</p>
+                {xero.connected ? (
+                  <p className="text-xs text-muted-foreground">
+                    Connected · <span className="text-foreground">{xero.tenantName}</span>
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Not connected</p>
+                )}
+              </div>
             </div>
-            <div>
-              <p className="text-sm font-semibold">Xero</p>
-              {xero.connected ? (
-                <p className="text-xs text-muted-foreground">
-                  Connected · <span className="text-foreground">{xero.tenantName}</span>
-                </p>
-              ) : (
-                <p className="text-xs text-muted-foreground">Not connected</p>
-              )}
-            </div>
+            {xero.connected ? (
+              <Button variant="outline" size="sm" onClick={() => setShowConfig((v) => !v)}>
+                {showConfig ? "Hide" : "View Configuration"}
+                <ChevronRight className={cn("h-4 w-4 transition-transform", showConfig && "rotate-90")} />
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => { window.location.href = "/api/xero/connect"; }}>
+                <Link2 className="h-4 w-4" />
+                Connect
+              </Button>
+            )}
           </div>
-          {xero.connected ? (
-            <Button variant="outline" size="sm" onClick={() => setShowConfig((v) => !v)}>
-              {showConfig ? "Hide" : "View Configuration"}
-              <ChevronRight className={cn("h-4 w-4 transition-transform", showConfig && "rotate-90")} />
-            </Button>
-          ) : (
-            <Button size="sm" onClick={() => { window.location.href = "/api/xero/connect"; }}>
-              <Link2 className="h-4 w-4" />
-              Connect
-            </Button>
-          )}
-        </div>
 
-        {/* QuickBooks — coming soon */}
-        <div className="flex items-center justify-between rounded-lg border p-4 opacity-70">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border">
-              <Image src="/quickbooks-logo.png" alt="QuickBooks" width={28} height={28} className="object-contain" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold">QuickBooks</p>
-              <p className="text-xs text-muted-foreground">Not available yet</p>
-            </div>
-          </div>
-          <Button size="sm" variant="outline" disabled>
-            Coming Soon
-          </Button>
-        </div>
-
-        {/* Rillet — coming soon */}
-        <div className="flex items-center justify-between rounded-lg border p-4 opacity-70">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border">
-              <Image src="/rillet-logo.png" alt="Rillet" width={28} height={28} className="object-contain" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold">Rillet</p>
-              <p className="text-xs text-muted-foreground">Not available yet</p>
-            </div>
-          </div>
-          <Button size="sm" variant="outline" disabled>
-            Coming Soon
-          </Button>
-        </div>
-
-        {/* Configuration panel */}
-        {xero.connected && showConfig && (
-          <div className="space-y-6 rounded-lg border bg-muted/20 p-5">
+          {/* Configuration panel — nested inside Xero card */}
+          {xero.connected && showConfig && (
+            <div className="space-y-6 border-t bg-muted/20 p-5">
             {/* Sync */}
             <div className="flex items-center justify-between">
               <div>
@@ -728,7 +697,42 @@ function ErpSection({ xero }: { xero: SettingsData["xero"] }) {
               </Button>
             </div>
           </div>
-        )}
+          )}
+        </div>
+        {/* end Xero card */}
+
+        {/* QuickBooks — coming soon */}
+        <div className="flex items-center justify-between rounded-lg border p-4 opacity-70">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border">
+              <Image src="/quickbooks-logo.png" alt="QuickBooks" width={28} height={28} className="object-contain" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">QuickBooks</p>
+              <p className="text-xs text-muted-foreground">Not available yet</p>
+            </div>
+          </div>
+          <Button size="sm" variant="outline" disabled>
+            Coming Soon
+          </Button>
+        </div>
+
+        {/* Rillet — coming soon */}
+        <div className="flex items-center justify-between rounded-lg border p-4 opacity-70">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border">
+              <Image src="/rillet-logo.png" alt="Rillet" width={28} height={28} className="object-contain" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">Rillet</p>
+              <p className="text-xs text-muted-foreground">Not available yet</p>
+            </div>
+          </div>
+          <Button size="sm" variant="outline" disabled>
+            Coming Soon
+          </Button>
+        </div>
+
       </CardContent>
     </Card>
   );
