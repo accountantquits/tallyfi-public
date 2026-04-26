@@ -159,7 +159,10 @@ export async function clearXeroInvoice(params: {
   usdcAccountCode: string; // "185"
   amount: number;           // amount to clear in USD
   date: string;             // YYYY-MM-DD
+  txHash?: string;          // on-chain payment tx hash — stored as Reference in Xero
 }): Promise<{ xeroPaymentId: string }> {
+  const reference = params.txHash ? `tallyfi_${params.txHash}` : undefined;
+
   const res = await fetch("https://api.xero.com/api.xro/2.0/Payments", {
     method: "POST",
     headers: {
@@ -173,6 +176,7 @@ export async function clearXeroInvoice(params: {
       Account: { Code: params.usdcAccountCode },
       Date: params.date,
       Amount: params.amount,
+      ...(reference && { Reference: reference }),
     }),
   });
 

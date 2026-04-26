@@ -213,6 +213,7 @@ export async function POST(req: NextRequest) {
             usdcAccountCode: xeroConn.usdcAccountCode,
             amount: clearAmount,
             date: today,
+            txHash: act.hash,
           });
 
           await db.invoice.update({
