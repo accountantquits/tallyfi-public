@@ -329,45 +329,6 @@ export default function NewInvoicePage() {
               </div>
             </div>
 
-            {/* Xero account pickers — only shown when accounts are synced */}
-            {xeroAccounts && xeroAccounts.totalSynced > 0 && (
-              <div className="border-b px-6 py-4">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Xero accounts
-                </p>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="assetAccount" className="text-xs">
-                      Asset account <span className="text-muted-foreground">(where USDC receipt posts)</span>
-                    </Label>
-                    <Select
-                      id="assetAccount"
-                      value={assetAccountCode}
-                      onChange={(e) => setAssetAccountCode(e.target.value)}
-                    >
-                      {xeroAccounts.assetAccounts.map((a) => (
-                        <option key={a.id} value={a.code}>{a.code} — {a.name}</option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="revenueAccount" className="text-xs">
-                      Revenue account <span className="text-muted-foreground">(where sales post)</span>
-                    </Label>
-                    <Select
-                      id="revenueAccount"
-                      value={revenueAccountCode}
-                      onChange={(e) => setRevenueAccountCode(e.target.value)}
-                    >
-                      {xeroAccounts.revenueAccounts.map((a) => (
-                        <option key={a.id} value={a.code}>{a.code} — {a.name}</option>
-                      ))}
-                    </Select>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* Line items */}
             <div className="px-6 py-5">
               <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -494,6 +455,41 @@ export default function NewInvoicePage() {
                 </div>
               </div>
             </div>
+
+            {/* Chart of accounts — shown when accounts are synced */}
+            {xeroAccounts && xeroAccounts.totalSynced > 0 && (
+              <div className="border-t px-6 py-4">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Chart of accounts
+                </p>
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="assetAccount" className="text-xs">Asset account</Label>
+                    <Select
+                      id="assetAccount"
+                      value={assetAccountCode}
+                      onChange={(e) => setAssetAccountCode(e.target.value)}
+                    >
+                      {xeroAccounts.assetAccounts.map((a) => (
+                        <option key={a.id} value={a.code}>{a.code} — {a.name}</option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="revenueAccount" className="text-xs">Revenue account</Label>
+                    <Select
+                      id="revenueAccount"
+                      value={revenueAccountCode}
+                      onChange={(e) => setRevenueAccountCode(e.target.value)}
+                    >
+                      {xeroAccounts.revenueAccounts.map((a) => (
+                        <option key={a.id} value={a.code}>{a.code} — {a.name}</option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Actions */}
             <div className="flex items-center justify-end gap-3 border-t px-6 py-4">
