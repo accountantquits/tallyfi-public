@@ -37,6 +37,7 @@ model User {
   xeroConnection XeroConnection?
   invoicesIssued Invoice[] @relation("Issuer")
   xeroAccounts   XeroAccount[]
+  contacts       Contact[]
 
   @@index([email])
   @@index([walletAddress])
@@ -180,6 +181,39 @@ enum InvoiceStatus {
 enum XeroSyncMode {
   FULL_CLEAR       // clear invoice at face value, post FX diff to gain/loss
   ACTUAL_RECEIVED  // clear only what was received, leave diff in debtors
+}
+
+// ============================================================
+// CONTACTS
+// Reusable client records. Linked to invoices by email.
+// ============================================================
+model Contact {
+  id                       String   @id @default(cuid())
+  userId                   String
+  user                     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  email                    String
+  firstName                String?
+  lastName                 String?
+  companyName              String?
+  companyType              String?
+  country                  String?
+  state                    String?
+  city                     String?
+  postalCode               String?
+  addressLine1             String?
+  addressLine2             String?
+  taxNumber                String?
+  registrationNumber       String?
+
+  // Default revenue/sales account for invoices to this contact
+  defaultRevenueAccountCode String?
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, email])
+  @@index([userId])
 }
 
 // ============================================================
