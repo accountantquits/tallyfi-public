@@ -34,7 +34,7 @@ export default function LandingPage() {
           </div>
 
           <h1 className="font-bold text-5xl leading-[1.05] tracking-tight md:text-7xl">
-            The invoice is on-chain.
+            The invoice is onchain.
             <br />
             <span className="text-muted-foreground">
               The bookkeeping is done.
@@ -69,7 +69,7 @@ export default function LandingPage() {
               </h2>
               <p className="mt-4 text-muted-foreground">
                 When you create an invoice, we post it to Xero. When the
-                payment lands on-chain, we clear it. Here's what actually
+                payment lands onchain, we clear it. Here's what actually
                 happens under the hood.
               </p>
             </div>
@@ -157,7 +157,7 @@ export default function LandingPage() {
             },
             {
               title: "Two-way visibility",
-              body: "Open the invoice in Xero, click through to TallyFi. See the tx hash, the wallet, the block. Full on-chain audit trail.",
+              body: "Open the invoice in Xero, click through to TallyFi. See the tx hash, the wallet, the block. Full onchain audit trail.",
             },
           ].map((item) => (
             <div key={item.title} className="space-y-3">
