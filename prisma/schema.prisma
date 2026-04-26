@@ -142,6 +142,9 @@ model Invoice {
   paymentAmount   Decimal? @db.Decimal(36, 6)  // actual USDC received (6 decimals)
   paymentFromWallet String?
 
+  // Set on pay page before the tx fires — lets webhook match by wallet+invoiceId
+  pendingPayerWallet String?
+
   // Depeg tracking — captured at payment confirmation time
   usdcPriceAtPayment     Decimal? @db.Decimal(18, 8)  // from Coingecko, e.g., 0.99996
   usdEquivalentAtPayment Decimal? @db.Decimal(18, 4)  // amount * price

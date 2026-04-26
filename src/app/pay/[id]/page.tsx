@@ -118,6 +118,14 @@ export default function PayInvoicePage() {
 
       const [account] = await walletClient.getAddresses();
 
+      // Register this wallet against the invoice BEFORE sending the tx.
+      // This lets the webhook match by wallet → invoiceId (not just amount).
+      await fetch(`/api/invoices/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pendingPayerWallet: account }),
+      });
+
       // USDC has 6 decimals
       const usdcAmount = parseUnits(
         parseFloat(invoice.amount).toFixed(6),
