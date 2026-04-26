@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
@@ -166,7 +167,7 @@ export default function PayInvoicePage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background paper-grain">
         <div className="text-center">
-          <h1 className="font-display text-3xl italic">Invoice not found</h1>
+          <h1 className="font-bold text-3xl">Invoice not found</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             This payment link may have expired or been revoked.
           </p>
@@ -184,15 +185,9 @@ export default function PayInvoicePage() {
       {/* Minimal top bar — this page is public, no full nav */}
       <header className="border-b">
         <div className="container flex h-16 items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded bg-primary">
-              <span className="font-display text-sm italic text-primary-foreground">
-                T
-              </span>
-            </div>
-            <span className="font-display text-xl italic tracking-tight">
-              TallyFi
-            </span>
+          <div className="flex items-center gap-2.5">
+            <Image src="/logo-icon.png" alt="TallyFi icon" width={28} height={28} className="shrink-0" />
+            <Image src="/logo-wordmark.png" alt="TallyFi" width={80} height={24} className="shrink-0" />
           </div>
           {!authenticated && (
             <Button variant="ghost" size="sm" onClick={login}>
@@ -227,7 +222,7 @@ export default function PayInvoicePage() {
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Invoice from
                 </div>
-                <div className="mt-1 font-display text-2xl italic">
+                <div className="mt-1 font-bold text-2xl">
                   {issuerLabel}
                 </div>
               </div>

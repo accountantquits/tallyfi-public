@@ -91,7 +91,7 @@ export default function SettingsPage() {
 
       <main className="container max-w-5xl py-8">
         <div className="mb-8">
-          <h1 className="font-display text-4xl italic tracking-tight">
+          <h1 className="font-bold text-4xl tracking-tight">
             Settings
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -182,7 +182,7 @@ function PersonalSection({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-display text-xl italic">
+        <CardTitle className="font-bold text-xl">
           Personal details
         </CardTitle>
         <CardDescription>
@@ -273,7 +273,7 @@ function CompanySection({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-display text-xl italic">
+        <CardTitle className="font-bold text-xl">
           Company details
         </CardTitle>
         <CardDescription>
@@ -432,7 +432,7 @@ function NotificationsSection({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-display text-xl italic">
+        <CardTitle className="font-bold text-xl">
           Notifications
         </CardTitle>
         <CardDescription>
@@ -532,7 +532,7 @@ function XeroSection({ xero }: { xero: SettingsData["xero"] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-display text-xl italic">
+        <CardTitle className="font-bold text-xl">
           Xero connection
         </CardTitle>
         <CardDescription>

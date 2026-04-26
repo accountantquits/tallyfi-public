@@ -86,7 +86,7 @@ export default function BillsPage() {
 
       <main className="container max-w-6xl py-8">
         <div className="mb-6">
-          <h1 className="font-display text-3xl italic tracking-tight">Bills</h1>
+          <h1 className="font-bold text-3xl tracking-tight">Bills</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Invoices sent to you from other businesses.
           </p>

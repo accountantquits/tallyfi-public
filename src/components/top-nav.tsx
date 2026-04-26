@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePrivy } from "@privy-io/react-auth";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -35,15 +36,9 @@ export function TopNav() {
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-sm">
       <div className="container flex h-16 items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded bg-primary">
-            <span className="font-display text-sm italic text-primary-foreground">
-              T
-            </span>
-          </div>
-          <span className="font-display text-xl italic tracking-tight">
-            TallyFi
-          </span>
+        <Link href="/" className="flex items-center gap-2.5">
+          <Image src="/logo-icon.png" alt="TallyFi icon" width={28} height={28} className="shrink-0" />
+          <Image src="/logo-wordmark.png" alt="TallyFi" width={80} height={24} className="shrink-0" />
         </Link>
 
         {authenticated && (

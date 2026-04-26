@@ -33,7 +33,7 @@ export default function LandingPage() {
             </span>
           </div>
 
-          <h1 className="font-display text-5xl italic leading-[1.05] tracking-tight md:text-7xl">
+          <h1 className="font-bold text-5xl leading-[1.05] tracking-tight md:text-7xl">
             The invoice is on-chain.
             <br />
             <span className="text-muted-foreground">
@@ -64,7 +64,7 @@ export default function LandingPage() {
         <div className="container py-20">
           <div className="mx-auto max-w-5xl">
             <div className="mb-16 max-w-2xl">
-              <h2 className="font-display text-4xl italic tracking-tight md:text-5xl">
+              <h2 className="font-bold text-4xl tracking-tight md:text-5xl">
                 Every invoice. Two entries. Zero work.
               </h2>
               <p className="mt-4 text-muted-foreground">
@@ -162,7 +162,7 @@ export default function LandingPage() {
           ].map((item) => (
             <div key={item.title} className="space-y-3">
               <Check className="h-5 w-5 text-accent" />
-              <h3 className="font-display text-xl italic">{item.title}</h3>
+              <h3 className="font-bold text-xl">{item.title}</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {item.body}
               </p>
@@ -174,7 +174,7 @@ export default function LandingPage() {
       {/* CTA */}
       <section className="border-t bg-card">
         <div className="container py-20 text-center">
-          <h2 className="font-display text-4xl italic tracking-tight md:text-5xl">
+          <h2 className="font-bold text-4xl tracking-tight md:text-5xl">
             Ship invoices. Skip the journals.
           </h2>
           <p className="mx-auto mt-4 max-w-lg text-muted-foreground">
@@ -190,7 +190,7 @@ export default function LandingPage() {
 
       <footer className="border-t py-8">
         <div className="container flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
-          <span className="font-display text-base italic">TallyFi</span>
+          <span className="font-bold text-base">TallyFi</span>
           <span>Built for the 2026 virtual hackathon · Ethereum Sepolia</span>
         </div>
       </footer>
