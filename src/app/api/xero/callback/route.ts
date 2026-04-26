@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/privy";
+import { fetchXeroAccounts } from "@/lib/xero";
 
 // Round 3 will replace this stub with the full xero-node SDK flow.
 // Today: we exchange the code for tokens, fetch the tenant, and persist.
@@ -128,6 +129,26 @@ export async function GET(req: NextRequest) {
         expiresAt,
       },
     });
+
+    // Auto-sync chart of accounts in the background (non-fatal)
+    try {
+      const accounts = await fetchXeroAccounts({
+        accessToken: tokens.access_token,
+        tenantId: tenant.tenantId,
+      });
+      await Promise.all(
+        accounts.map((acc) =>
+          db.xeroAccount.upsert({
+            where: { userId_xeroAccountId: { userId: user.id, xeroAccountId: acc.xeroAccountId } },
+            create: { userId: user.id, ...acc },
+            update: { code: acc.code, name: acc.name, type: acc.type, status: acc.status },
+          })
+        )
+      );
+      console.log(`[xero callback] synced ${accounts.length} accounts`);
+    } catch (err) {
+      console.error("[xero callback] account sync failed (non-fatal):", err);
+    }
 
     const response = NextResponse.redirect(
       new URL("/settings?xero=connected", appUrl)

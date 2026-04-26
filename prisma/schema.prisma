@@ -36,6 +36,7 @@ model User {
   company        Company?
   xeroConnection XeroConnection?
   invoicesIssued Invoice[] @relation("Issuer")
+  xeroAccounts   XeroAccount[]
 
   @@index([email])
   @@index([walletAddress])
@@ -145,6 +146,10 @@ model Invoice {
   // Set on pay page before the tx fires — lets webhook match by wallet+invoiceId
   pendingPayerWallet String?
 
+  // Per-invoice Xero account overrides (fall back to XeroConnection defaults)
+  assetAccountCode   String?  // which wallet/asset account the USDC receipt posts to
+  revenueAccountCode String?  // which sales account the revenue posts to
+
   // Depeg tracking — captured at payment confirmation time
   usdcPriceAtPayment     Decimal? @db.Decimal(18, 8)  // from Coingecko, e.g., 0.99996
   usdEquivalentAtPayment Decimal? @db.Decimal(18, 4)  // amount * price
@@ -171,6 +176,29 @@ enum InvoiceStatus {
 enum XeroSyncMode {
   FULL_CLEAR       // clear invoice at face value, post FX diff to gain/loss
   ACTUAL_RECEIVED  // clear only what was received, leave diff in debtors
+}
+
+// ============================================================
+// XERO CHART OF ACCOUNTS CACHE
+// Synced from Xero on connect and on-demand. Used to populate
+// account pickers on the invoice form and in Settings.
+// ============================================================
+model XeroAccount {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  xeroAccountId String   // Xero's AccountID (UUID)
+  code          String   // e.g. "185"
+  name          String   // e.g. "USDC Wallet"
+  type          String   // "BANK" | "CURRENT" | "REVENUE" | "OTHERINCOME" | "SALES" etc.
+  status        String   // "ACTIVE" | "ARCHIVED"
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, xeroAccountId])
+  @@index([userId, type])
 }
 
 // ============================================================

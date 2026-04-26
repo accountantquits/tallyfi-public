@@ -10,6 +10,7 @@ import { TopNav } from "@/components/top-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { UsdcIcon } from "@/components/usdc-icon";
 import { shortenAddress } from "@/lib/utils";
 
@@ -34,6 +35,14 @@ interface Settings {
   } | null;
 }
 
+interface XeroAcct { id: string; code: string; name: string; type: string }
+interface XeroAccountsData {
+  assetAccounts: XeroAcct[];
+  revenueAccounts: XeroAcct[];
+  defaults: { assetAccountCode: string; revenueAccountCode: string };
+  totalSynced: number;
+}
+
 const TODAY = new Date().toISOString().split("T")[0];
 const DUE_DEFAULT = new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0];
 
@@ -44,6 +53,9 @@ export default function NewInvoicePage() {
   const { ready, authenticated } = usePrivy();
   const [submitting, setSubmitting] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [xeroAccounts, setXeroAccounts] = useState<XeroAccountsData | null>(null);
+  const [assetAccountCode, setAssetAccountCode] = useState("");
+  const [revenueAccountCode, setRevenueAccountCode] = useState("");
 
   // Customer
   const [customerName, setCustomerName] = useState("");
@@ -67,6 +79,16 @@ export default function NewInvoicePage() {
     fetch("/api/settings")
       .then((r) => r.json())
       .then(setSettings)
+      .catch(() => {});
+    fetch("/api/xero/accounts")
+      .then((r) => r.json())
+      .then((d: XeroAccountsData) => {
+        if (d.totalSynced > 0) {
+          setXeroAccounts(d);
+          setAssetAccountCode(d.defaults.assetAccountCode);
+          setRevenueAccountCode(d.defaults.revenueAccountCode);
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -121,6 +143,8 @@ export default function NewInvoicePage() {
           amount: grandTotal.toFixed(2),
           currency: "USD",
           dueDate: dueDate || null,
+          assetAccountCode: assetAccountCode || null,
+          revenueAccountCode: revenueAccountCode || null,
         }),
       });
 
@@ -304,6 +328,45 @@ export default function NewInvoicePage() {
                 )}
               </div>
             </div>
+
+            {/* Xero account pickers — only shown when accounts are synced */}
+            {xeroAccounts && xeroAccounts.totalSynced > 0 && (
+              <div className="border-b px-6 py-4">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Xero accounts
+                </p>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="assetAccount" className="text-xs">
+                      Asset account <span className="text-muted-foreground">(where USDC receipt posts)</span>
+                    </Label>
+                    <Select
+                      id="assetAccount"
+                      value={assetAccountCode}
+                      onChange={(e) => setAssetAccountCode(e.target.value)}
+                    >
+                      {xeroAccounts.assetAccounts.map((a) => (
+                        <option key={a.id} value={a.code}>{a.code} — {a.name}</option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="revenueAccount" className="text-xs">
+                      Revenue account <span className="text-muted-foreground">(where sales post)</span>
+                    </Label>
+                    <Select
+                      id="revenueAccount"
+                      value={revenueAccountCode}
+                      onChange={(e) => setRevenueAccountCode(e.target.value)}
+                    >
+                      {xeroAccounts.revenueAccounts.map((a) => (
+                        <option key={a.id} value={a.code}>{a.code} — {a.name}</option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Line items */}
             <div className="px-6 py-5">

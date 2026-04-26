@@ -208,11 +208,13 @@ export async function POST(req: NextRequest) {
       try {
         const token = await getValidXeroToken(invoice.issuerId);
         if (token) {
+          // Use per-invoice asset account if set, else fall back to connection default
+          const effectiveAssetCode = invoice.assetAccountCode ?? xeroConn.usdcAccountCode;
           const { xeroPaymentId } = await clearXeroInvoice({
             accessToken: token.accessToken,
             tenantId: token.tenantId,
             xeroInvoiceId: invoice.xeroInvoiceId,
-            usdcAccountCode: xeroConn.usdcAccountCode,
+            usdcAccountCode: effectiveAssetCode,
             amount: clearAmount,
             date: today,
             txHash: act.hash,

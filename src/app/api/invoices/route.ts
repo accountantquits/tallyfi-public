@@ -17,6 +17,8 @@ const CreateInvoiceSchema = z.object({
     .transform((v) => String(v)),
   currency: z.string().default("USD"),
   dueDate: z.string().optional().nullable(),
+  assetAccountCode: z.string().optional().nullable(),
+  revenueAccountCode: z.string().optional().nullable(),
 });
 
 export async function GET() {
@@ -65,7 +67,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { customerName, customerEmail, customerCompany, description, amount, currency, dueDate } =
+  const { customerName, customerEmail, customerCompany, description, amount, currency, dueDate, assetAccountCode, revenueAccountCode } =
     parsed.data;
 
   // Create the invoice record
@@ -81,6 +83,8 @@ export async function POST(req: NextRequest) {
       dueDate: dueDate ? new Date(dueDate) : null,
       receivingWallet,
       status: "AWAITING_PAYMENT",
+      assetAccountCode: assetAccountCode ?? null,
+      revenueAccountCode: revenueAccountCode ?? null,
     },
   });
 
@@ -95,10 +99,12 @@ export async function POST(req: NextRequest) {
       const token = await getValidXeroToken(user.id);
       if (token) {
         const today = new Date().toISOString().split("T")[0];
+        // Use per-invoice revenue account if chosen, else fall back to connection default
+        const effectiveRevenueCode = revenueAccountCode ?? xeroConn.revenueAccountCode;
         const result = await createXeroInvoice({
           accessToken: token.accessToken,
           tenantId: token.tenantId,
-          revenueAccountCode: xeroConn.revenueAccountCode,
+          revenueAccountCode: effectiveRevenueCode,
           customerName: customerName,
           customerEmail: customerEmail,
           description,

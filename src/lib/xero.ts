@@ -195,3 +195,52 @@ export async function clearXeroInvoice(params: {
 
   return { xeroPaymentId: payment.PaymentID };
 }
+
+// ── Chart of Accounts sync ────────────────────────────────────────────────────
+
+export interface XeroAccountRaw {
+  xeroAccountId: string;
+  code: string;
+  name: string;
+  type: string;   // "BANK" | "CURRENT" | "REVENUE" | "OTHERINCOME" | "SALES" ...
+  status: string; // "ACTIVE" | "ARCHIVED"
+}
+
+export async function fetchXeroAccounts(params: {
+  accessToken: string;
+  tenantId: string;
+}): Promise<XeroAccountRaw[]> {
+  const res = await fetch(
+    "https://api.xero.com/api.xro/2.0/Accounts?where=Status%3D%3D%22ACTIVE%22",
+    {
+      headers: {
+        Authorization: `Bearer ${params.accessToken}`,
+        "Xero-tenant-id": params.tenantId,
+        Accept: "application/json",
+      },
+    }
+  );
+
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Xero Accounts API ${res.status}: ${err}`);
+  }
+
+  const data = (await res.json()) as {
+    Accounts: Array<{
+      AccountID: string;
+      Code: string;
+      Name: string;
+      Type: string;
+      Status: string;
+    }>;
+  };
+
+  return (data.Accounts ?? []).map((a) => ({
+    xeroAccountId: a.AccountID,
+    code: a.Code ?? "",
+    name: a.Name,
+    type: a.Type,
+    status: a.Status,
+  }));
+}
