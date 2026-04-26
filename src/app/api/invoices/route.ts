@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/privy";
 import { getValidXeroToken, createXeroInvoice } from "@/lib/xero";
-import { sendInvoiceToCustomer } from "@/lib/sendgrid";
+import { sendInvoiceCreatedToIssuer, sendInvoiceToCustomer } from "@/lib/sendgrid";
 import { formatCurrency } from "@/lib/utils";
 
 const CreateInvoiceSchema = z.object({
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Send invoice email to customer
+  // Send emails
   try {
     const issuerLabel =
       userWithCompany?.company?.name ?? user.displayName ?? user.email ?? "Your vendor";
@@ -142,15 +142,30 @@ export async function POST(req: NextRequest) {
     const dueDateLabel = invoice.dueDate
       ? invoice.dueDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
       : null;
+    const amountFormatted = formatCurrency(amount, currency);
 
+    // Issuer confirmation
+    if (user.email) {
+      await sendInvoiceCreatedToIssuer({
+        issuerEmail: user.email,
+        customerName: customerName ?? null,
+        customerEmail,
+        invoiceNumber: displayNumber,
+        amount: amountFormatted,
+        currency,
+        dueDate: dueDateLabel,
+        invoiceId: invoice.id,
+      });
+    }
+
+    // Customer notification
     await sendInvoiceToCustomer({
       customerEmail,
       customerName: customerName ?? null,
       issuerLabel,
       invoiceNumber: displayNumber,
-      amount: formatCurrency(amount, currency),
+      amount: amountFormatted,
       currency,
-      description,
       dueDate: dueDateLabel,
       invoiceId: invoice.id,
     });
