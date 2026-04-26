@@ -18,6 +18,7 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 interface SettingsData {
@@ -608,8 +609,8 @@ function ErpSection({ xero }: { xero: SettingsData["xero"] }) {
         {/* Xero integration row */}
         <div className="flex items-center justify-between rounded-lg border p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#13B5EA]/10">
-              <span className="text-sm font-bold text-[#13B5EA]">X</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border">
+              <Image src="/xero-logo.png" alt="Xero" width={28} height={28} className="object-contain" />
             </div>
             <div>
               <p className="text-sm font-semibold">Xero</p>
@@ -633,6 +634,38 @@ function ErpSection({ xero }: { xero: SettingsData["xero"] }) {
               Connect
             </Button>
           )}
+        </div>
+
+        {/* QuickBooks — coming soon */}
+        <div className="flex items-center justify-between rounded-lg border p-4 opacity-70">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border">
+              <Image src="/quickbooks-logo.png" alt="QuickBooks" width={28} height={28} className="object-contain" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">QuickBooks</p>
+              <p className="text-xs text-muted-foreground">Not available yet</p>
+            </div>
+          </div>
+          <Button size="sm" variant="outline" disabled>
+            Coming Soon
+          </Button>
+        </div>
+
+        {/* Rillet — coming soon */}
+        <div className="flex items-center justify-between rounded-lg border p-4 opacity-70">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-white border">
+              <Image src="/rillet-logo.png" alt="Rillet" width={28} height={28} className="object-contain" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">Rillet</p>
+              <p className="text-xs text-muted-foreground">Not available yet</p>
+            </div>
+          </div>
+          <Button size="sm" variant="outline" disabled>
+            Coming Soon
+          </Button>
         </div>
 
         {/* Configuration panel */}
