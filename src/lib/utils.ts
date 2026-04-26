@@ -29,7 +29,8 @@ export function formatInvoiceDate(date: Date | string): string {
   const month = d.toLocaleString("en-US", { month: "long" });
   const day = d.getDate();
   const suffix = getOrdinalSuffix(day);
-  return `${month} ${day}${suffix}`;
+  const year = d.getFullYear();
+  return `${month} ${day}${suffix}, ${year}`;
 }
 
 function getOrdinalSuffix(day: number): string {
