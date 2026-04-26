@@ -1,12 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Copy } from "lucide-react";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/privy";
 import { TopNav } from "@/components/top-nav";
 import { StatusBadge } from "@/components/status-badge";
 import { UsdcIcon } from "@/components/usdc-icon";
-import { formatCurrency, shortenAddress } from "@/lib/utils";
+import { formatCurrency, shortenTxHash, txExplorerUrl } from "@/lib/utils";
 
 interface Props {
   params: { id: string };
@@ -46,6 +46,13 @@ export default async function InvoiceDetailPage({ params }: Props) {
         year: "numeric",
       })
     : null;
+  const paidLabel = invoice.paidAt
+    ? invoice.paidAt.toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
+    : null;
 
   return (
     <div className="min-h-screen">
@@ -77,6 +84,12 @@ export default async function InvoiceDetailPage({ params }: Props) {
                 <p className="text-sm text-muted-foreground">
                   Payment due by{" "}
                   <span className="font-medium text-foreground">{dueLabel}</span>
+                </p>
+              )}
+              {paidLabel && (
+                <p className="text-sm text-muted-foreground">
+                  Paid on{" "}
+                  <span className="font-medium text-foreground">{paidLabel}</span>
                 </p>
               )}
             </div>
@@ -219,6 +232,25 @@ export default async function InvoiceDetailPage({ params }: Props) {
               </div>
             </div>
           </div>
+
+          {/* Payment confirmation */}
+          {invoice.status === "PAID" && invoice.paymentTxHash && (
+            <div className="border-t px-6 py-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Payment confirmed
+              </p>
+              <a
+                href={txExplorerUrl(invoice.paymentTxHash)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+              >
+                {shortenTxHash(invoice.paymentTxHash)}
+                <ArrowUpRight className="h-3 w-3" />
+                View on Etherscan
+              </a>
+            </div>
+          )}
 
           {/* Xero ref footer */}
           {invoice.xeroInvoiceNumber && (
