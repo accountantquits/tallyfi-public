@@ -65,10 +65,12 @@ export function TopNav() {
           ) : authenticated ? (
             <>
               <div className="hidden text-right text-xs text-muted-foreground md:block">
-                <div className="font-mono">
-                  {user?.wallet?.address
+                <div className={user?.email?.address ? "text-xs" : "font-mono text-xs"}>
+                  {user?.email?.address
+                    ? user.email.address
+                    : user?.wallet?.address
                     ? shortenAddress(user.wallet.address)
-                    : user?.email?.address}
+                    : null}
                 </div>
               </div>
               <Button
