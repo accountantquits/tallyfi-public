@@ -148,6 +148,7 @@ function serializeInvoice(inv: Awaited<ReturnType<typeof db.invoice.findFirst>>)
     status: inv.status,
     payableChain: inv.payableChain,
     payableToken: inv.payableToken,
+    paymentTxHash: inv.paymentTxHash,
     createdAt: inv.createdAt.toISOString(),
   };
 }

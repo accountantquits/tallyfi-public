@@ -70,6 +70,7 @@ export default function BillsPage() {
         b.issuerEmail?.toLowerCase().includes(q) ||
         b.xeroInvoiceNumber?.toLowerCase().includes(q) ||
         b.description.toLowerCase().includes(q) ||
+        b.paymentTxHash?.toLowerCase().includes(q) ||
         String(b.internalRef).includes(q)
     );
   }, [bills, search]);
@@ -99,7 +100,7 @@ export default function BillsPage() {
               <input
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                placeholder="Search by company, invoice number, description…"
+                placeholder="Search (company name, invoice #, description, transaction hash)"
                 className="flex-1 bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none"
               />
             </div>

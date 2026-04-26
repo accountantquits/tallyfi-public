@@ -34,6 +34,7 @@ export interface InvoiceRow {
   status: InvoiceStatus;
   payableChain: string;
   payableToken: string;
+  paymentTxHash: string | null;
   createdAt: string;
 }
 
@@ -69,6 +70,7 @@ export function InvoiceTable({
         inv.customerName?.toLowerCase().includes(q) ||
         inv.customerEmail.toLowerCase().includes(q) ||
         inv.xeroInvoiceNumber?.toLowerCase().includes(q) ||
+        inv.paymentTxHash?.toLowerCase().includes(q) ||
         String(inv.internalRef).includes(q)
     );
   }, [invoices, search]);
@@ -90,7 +92,7 @@ export function InvoiceTable({
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search (company name, email address, wallet address, tags)"
+            placeholder="Search (company name, email address, invoice #, transaction hash)"
             className="flex-1 bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none"
           />
         </div>
