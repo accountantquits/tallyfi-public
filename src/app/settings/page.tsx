@@ -294,7 +294,7 @@ function CompanySection({
               id="name"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="Build On Story LLC"
+              placeholder="Acme Inc."
             />
           </div>
           <div className="space-y-2">
