@@ -2,6 +2,8 @@ import { createHmac } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getValidXeroToken, clearXeroInvoice } from "@/lib/xero";
+import { sendPaymentConfirmedToIssuer, sendPaymentReceiptToCustomer } from "@/lib/sendgrid";
+import { formatCurrency, txExplorerUrl } from "@/lib/utils";
 
 const USDC_CONTRACT = "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238";
 
@@ -132,7 +134,7 @@ export async function POST(req: NextRequest) {
           receivingWallet: { equals: toAddress, mode: "insensitive" },
           status: "AWAITING_PAYMENT",
         },
-        include: { issuer: { include: { xeroConnection: true } } },
+        include: { issuer: { include: { xeroConnection: true, company: true } } },
         orderBy: { createdAt: "desc" },
       });
 
@@ -149,7 +151,7 @@ export async function POST(req: NextRequest) {
           receivingWallet: { equals: toAddress, mode: "insensitive" },
           status: "AWAITING_PAYMENT",
         },
-        include: { issuer: { include: { xeroConnection: true } } },
+        include: { issuer: { include: { xeroConnection: true, company: true } } },
         orderBy: { createdAt: "desc" }, // newest first
       });
       invoice = tier2Candidates.find(
@@ -233,6 +235,55 @@ export async function POST(req: NextRequest) {
       console.log(
         `[webhook] skipping Xero clear — xeroInvoiceId=${invoice.xeroInvoiceId} xeroConn=${!!xeroConn}`
       );
+    }
+
+    // ── 3. Send payment emails ────────────────────────────────────────────────
+    try {
+      const displayNumber = invoice.xeroInvoiceNumber ?? `#${invoice.internalRef}`;
+      const amountFormatted = formatCurrency(invoiceAmount, invoice.currency);
+      const paidAtLabel = new Date().toLocaleDateString("en-US", {
+        month: "long", day: "numeric", year: "numeric",
+      });
+      const issuerLabel =
+        invoice.issuer.company?.name ?? invoice.issuer.displayName ?? invoice.issuer.email ?? "TallyFi";
+      const customerLabel =
+        invoice.customerCompany ?? invoice.customerName ?? invoice.customerEmail;
+      const explorerUrl = txExplorerUrl(act.hash);
+
+      // Email issuer
+      if (invoice.issuer.email) {
+        await sendPaymentConfirmedToIssuer({
+          issuerEmail: invoice.issuer.email,
+          issuerName: invoice.issuer.displayName,
+          customerLabel,
+          invoiceNumber: displayNumber,
+          amount: amountFormatted,
+          currency: invoice.currency,
+          paidAt: paidAtLabel,
+          txHash: act.hash,
+          txExplorerUrl: explorerUrl,
+          invoiceId: invoice.id,
+        });
+      }
+
+      // Email customer
+      await sendPaymentReceiptToCustomer({
+        customerEmail: invoice.customerEmail,
+        customerName: invoice.customerName,
+        issuerLabel,
+        invoiceNumber: displayNumber,
+        amount: amountFormatted,
+        currency: invoice.currency,
+        paidAt: paidAtLabel,
+        txHash: act.hash,
+        txExplorerUrl: explorerUrl,
+        invoiceId: invoice.id,
+      });
+
+      console.log(`[webhook] payment emails sent for invoice ${invoice.id}`);
+    } catch (err) {
+      // Non-fatal — invoice is already marked PAID
+      console.error("[webhook] sendgrid failed:", err instanceof Error ? err.message : err);
     }
   }
 

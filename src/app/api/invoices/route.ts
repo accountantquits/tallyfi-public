@@ -3,6 +3,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/privy";
 import { getValidXeroToken, createXeroInvoice } from "@/lib/xero";
+import { sendInvoiceToCustomer } from "@/lib/sendgrid";
+import { formatCurrency } from "@/lib/utils";
 
 const CreateInvoiceSchema = z.object({
   customerName: z.string().min(1),
@@ -39,6 +41,12 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  // Fetch company for email branding (getCurrentUser doesn't include relations)
+  const userWithCompany = await db.user.findUnique({
+    where: { id: user.id },
+    include: { company: true },
+  });
 
   const body = await req.json();
   const parsed = CreateInvoiceSchema.safeParse(body);
@@ -126,7 +134,30 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // TODO (Round 4): send email to customer via SendGrid
+  // Send invoice email to customer
+  try {
+    const issuerLabel =
+      userWithCompany?.company?.name ?? user.displayName ?? user.email ?? "Your vendor";
+    const displayNumber = xeroInvoiceNumber ?? `#${invoice.internalRef}`;
+    const dueDateLabel = invoice.dueDate
+      ? invoice.dueDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
+      : null;
+
+    await sendInvoiceToCustomer({
+      customerEmail,
+      customerName: customerName ?? null,
+      issuerLabel,
+      invoiceNumber: displayNumber,
+      amount: formatCurrency(amount, currency),
+      currency,
+      description,
+      dueDate: dueDateLabel,
+      invoiceId: invoice.id,
+    });
+  } catch (err) {
+    console.error("[invoices] sendgrid failed:", err instanceof Error ? err.message : err);
+    // Non-fatal — invoice is created, just log and continue
+  }
 
   return NextResponse.json({
     id: invoice.id,
