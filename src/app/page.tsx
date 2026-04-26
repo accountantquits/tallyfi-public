@@ -29,7 +29,15 @@ export default function LandingPage() {
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs">
             <span className="flex h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
             <span className="text-muted-foreground">
-              Now in private beta · Xero-native
+              Submitted for{" "}
+              <a
+                href="https://hackathon.theaccountantquits.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-foreground transition-colors"
+              >
+                The Accountant Quits Hackathon
+              </a>
             </span>
           </div>
 
