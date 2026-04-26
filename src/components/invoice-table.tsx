@@ -28,6 +28,7 @@ export interface InvoiceRow {
   internalRef: number;
   xeroInvoiceNumber: string | null;
   customerName: string | null;
+  customerCompany: string | null;
   customerEmail: string;
   amount: string; // serialized Decimal
   currency: string;
@@ -67,6 +68,7 @@ export function InvoiceTable({
     const q = search.toLowerCase();
     return invoices.filter(
       (inv) =>
+        inv.customerCompany?.toLowerCase().includes(q) ||
         inv.customerName?.toLowerCase().includes(q) ||
         inv.customerEmail.toLowerCase().includes(q) ||
         inv.xeroInvoiceNumber?.toLowerCase().includes(q) ||
@@ -217,7 +219,7 @@ function InvoiceRowDisplay({
         {displayNumber}
       </TableCell>
       <TableCell className="text-sm">
-        {invoice.customerName ?? invoice.customerEmail.split("@")[0]}
+        {invoice.customerCompany ?? invoice.customerName ?? invoice.customerEmail.split("@")[0]}
       </TableCell>
       <TableCell
         className={cn(

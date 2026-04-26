@@ -194,6 +194,7 @@ function serializeInvoice(inv: Awaited<ReturnType<typeof db.invoice.findFirst>>)
     internalRef: inv.internalRef,
     xeroInvoiceNumber: inv.xeroInvoiceNumber,
     customerName: inv.customerName,
+    customerCompany: inv.customerCompany,
     customerEmail: inv.customerEmail,
     amount: inv.amount.toString(),
     currency: inv.currency,
