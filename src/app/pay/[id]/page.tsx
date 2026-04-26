@@ -2,7 +2,9 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { usePrivy } from "@privy-io/react-auth";
+import { usePrivy, useWallets } from "@privy-io/react-auth";
+import { createWalletClient, custom, parseUnits } from "viem";
+import { polygonAmoy } from "viem/chains";
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -21,6 +23,20 @@ import {
   shortenTxHash,
   txExplorerUrl,
 } from "@/lib/utils";
+
+const USDC_CONTRACT = "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582" as const;
+const USDC_ABI = [
+  {
+    type: "function",
+    name: "transfer",
+    inputs: [
+      { name: "to", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [{ type: "bool" }],
+    stateMutability: "nonpayable",
+  },
+] as const;
 
 interface PublicInvoice {
   id: string;
@@ -44,11 +60,13 @@ interface PublicInvoice {
 export default function PayInvoicePage() {
   const params = useParams();
   const id = params?.id as string;
-  const { ready, authenticated, login, user } = usePrivy();
+  const { ready, authenticated, login } = usePrivy();
+  const { wallets } = useWallets();
 
   const [invoice, setInvoice] = useState<PublicInvoice | null>(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
+  const [sentTxHash, setSentTxHash] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -78,9 +96,58 @@ export default function PayInvoicePage() {
       login();
       return;
     }
+    if (!invoice) return;
+
+    // Prefer Privy embedded wallet, fall back to any connected wallet
+    const wallet = wallets.find((w) => w.walletClientType === "privy") ?? wallets[0];
+    if (!wallet) {
+      toast.error("No wallet found — please sign in again.");
+      return;
+    }
+
     setPaying(true);
-    toast.info("Wallet payment flow wires up in Round 4 — this button will send USDC");
-    setTimeout(() => setPaying(false), 2000);
+    try {
+      // Switch to Polygon Amoy
+      await wallet.switchChain(polygonAmoy.id);
+
+      const provider = await wallet.getEthereumProvider();
+      const walletClient = createWalletClient({
+        chain: polygonAmoy,
+        transport: custom(provider),
+      });
+
+      const [account] = await walletClient.getAddresses();
+
+      // USDC has 6 decimals
+      const usdcAmount = parseUnits(
+        parseFloat(invoice.amount).toFixed(6),
+        6
+      );
+
+      const txHash = await walletClient.writeContract({
+        address: USDC_CONTRACT,
+        abi: USDC_ABI,
+        functionName: "transfer",
+        args: [invoice.receivingWallet as `0x${string}`, usdcAmount],
+        account,
+      });
+
+      setSentTxHash(txHash);
+      toast.success("Payment sent! Waiting for confirmation…");
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Transaction failed";
+      // Surface a friendlier message for common errors
+      if (msg.includes("insufficient")) {
+        toast.error("Insufficient USDC balance in your wallet.");
+      } else if (msg.includes("rejected") || msg.includes("denied")) {
+        toast.error("Transaction cancelled.");
+      } else {
+        toast.error(msg);
+      }
+    } finally {
+      setPaying(false);
+    }
   };
 
   if (loading) {
@@ -231,7 +298,23 @@ export default function PayInvoicePage() {
           {/* CTA */}
           {!isPaid && (
             <div className="border-t bg-muted/40 px-8 py-6">
-              {!ready ? (
+              {sentTxHash ? (
+                <div className="space-y-3 text-center">
+                  <div className="flex items-center justify-center gap-2 text-sm font-medium text-success">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Payment sent — waiting for confirmation
+                  </div>
+                  <a
+                    href={txExplorerUrl(sentTxHash)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    {shortenTxHash(sentTxHash)}
+                    <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </div>
+              ) : !ready ? (
                 <Button className="w-full" size="lg" disabled>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Loading…
@@ -259,10 +342,12 @@ export default function PayInvoicePage() {
                   )}
                 </Button>
               )}
-              <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                <ShieldCheck className="h-3 w-3" />
-                Secured by Privy · You'll confirm in your wallet
-              </p>
+              {!sentTxHash && (
+                <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                  <ShieldCheck className="h-3 w-3" />
+                  Secured by Privy · Sends USDC on Polygon
+                </p>
+              )}
             </div>
           )}
         </div>

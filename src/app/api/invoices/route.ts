@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/privy";
+import { getValidXeroToken, createXeroInvoice } from "@/lib/xero";
 
 const CreateInvoiceSchema = z.object({
   customerName: z.string().min(1),
@@ -75,13 +76,62 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  // TODO (Round 3): sync to Xero here, get xeroInvoiceNumber back
+  // Sync to Xero
+  let xeroInvoiceNumber: string | null = null;
+  try {
+    const xeroConn = await db.xeroConnection.findUnique({
+      where: { userId: user.id },
+    });
+
+    if (xeroConn) {
+      const token = await getValidXeroToken(user.id);
+      if (token) {
+        const today = new Date().toISOString().split("T")[0];
+        const result = await createXeroInvoice({
+          accessToken: token.accessToken,
+          tenantId: token.tenantId,
+          revenueAccountCode: xeroConn.revenueAccountCode,
+          customerName: customerName,
+          customerEmail: customerEmail,
+          description,
+          amount: parseFloat(amount),
+          issueDate: today,
+          dueDate: dueDate ? new Date(dueDate).toISOString().split("T")[0] : undefined,
+        });
+
+        await db.invoice.update({
+          where: { id: invoice.id },
+          data: {
+            xeroInvoiceId: result.xeroInvoiceId,
+            xeroInvoiceNumber: result.xeroInvoiceNumber,
+          },
+        });
+
+        xeroInvoiceNumber = result.xeroInvoiceNumber;
+      }
+    }
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.error("[invoices] xero sync failed:", errMsg);
+    await db.invoice.update({
+      where: { id: invoice.id },
+      data: { xeroSyncError: errMsg },
+    });
+    // Surface the error in dev so we can debug without checking terminal
+    if (process.env.NODE_ENV === "development") {
+      return NextResponse.json(
+        { id: invoice.id, internalRef: invoice.internalRef, xeroInvoiceNumber: null, xeroSyncError: errMsg },
+        { status: 207 }
+      );
+    }
+  }
+
   // TODO (Round 4): send email to customer via SendGrid
 
   return NextResponse.json({
     id: invoice.id,
     internalRef: invoice.internalRef,
-    xeroInvoiceNumber: invoice.xeroInvoiceNumber,
+    xeroInvoiceNumber,
   });
 }
 

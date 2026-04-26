@@ -83,10 +83,10 @@ model XeroConnection {
   expiresAt       DateTime
 
   // Cached Chart of Accounts codes — set once at connect time
-  usdcAccountCode    String @default("185")   // our custom USDC Wallet
-  revenueAccountCode String @default("200")   // Xero default "Sales"
-  arAccountCode      String @default("610")   // Xero default "Accounts Receivable"
-  fxLossAccountCode  String @default("497")   // Xero default "Bank Revaluations" - fallback
+  usdcAccountCode    String @default("185")   // USDC Wallet (Current Asset)
+  revenueAccountCode String @default("400")   // Sales (Revenue)
+  arAccountCode      String @default("120")   // Accounts Receivable
+  fxLossAccountCode  String @default("820")   // Realized Currency Gains/Losses
 
   lastSyncedAt    DateTime?
   createdAt       DateTime @default(now())

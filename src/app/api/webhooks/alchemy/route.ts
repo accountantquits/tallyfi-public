@@ -1,51 +1,216 @@
+import { createHmac } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getValidXeroToken, clearXeroInvoice } from "@/lib/xero";
 
-/**
- * Alchemy webhook — fires on USDC ERC-20 transfers to the issuer wallet.
- *
- * Round 4 will:
- *   1. Verify the X-Alchemy-Signature header against ALCHEMY_WEBHOOK_SIGNING_KEY
- *   2. Match the transfer to an open invoice by toAddress + amount
- *   3. Fetch USDC/USD rate from Coingecko at block.timestamp
- *   4. Persist payment details (tx, fromWallet, usdcPrice, usdEquivalent, fxAdjustment)
- *   5. Push a Xero Payment using the user's connection
- *   6. Fire SendGrid notifications based on user prefs
- *
- * This stub logs the event and stores it for idempotency tracking, so
- * end-to-end plumbing works today even before the real handler ships.
- */
+const USDC_CONTRACT = "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582";
+
+// ── Signature verification ────────────────────────────────────────────────────
+
+function verifySignature(rawBody: string, signature: string, signingKey: string): boolean {
+  const hmac = createHmac("sha256", signingKey);
+  hmac.update(rawBody, "utf8");
+  return hmac.digest("hex") === signature;
+}
+
+// ── Coingecko price fetch ─────────────────────────────────────────────────────
+
+async function fetchUsdcPrice(): Promise<number> {
+  try {
+    const res = await fetch(
+      "https://api.coingecko.com/api/v3/simple/price?ids=usd-coin&vs_currencies=usd",
+      { next: { revalidate: 0 } }
+    );
+    if (!res.ok) return 1.0;
+    const data = (await res.json()) as { "usd-coin": { usd: number } };
+    return data["usd-coin"]?.usd ?? 1.0;
+  } catch {
+    return 1.0; // assume peg if Coingecko is down
+  }
+}
+
+// ── Alchemy payload types ─────────────────────────────────────────────────────
+
+interface AlchemyActivity {
+  fromAddress: string;
+  toAddress: string;
+  blockNum: string;
+  hash: string;
+  value: number;       // human-readable token amount (e.g. 1.5 for 1.5 USDC)
+  asset: string;       // "USDC"
+  category: string;   // "token"
+  rawContract: {
+    rawValue: string;
+    address: string;  // ERC-20 contract address
+    decimals: number;
+  };
+}
+
+interface AlchemyPayload {
+  webhookId: string;
+  id: string;
+  createdAt: string;
+  type: string;
+  event: {
+    network: string;
+    activity: AlchemyActivity[];
+  };
+}
+
+// ── Main handler ─────────────────────────────────────────────────────────────
+
 export async function POST(req: NextRequest) {
-  const payload = await req.json().catch(() => null);
-  if (!payload) {
-    return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  // Read raw body first — needed for signature verification
+  const rawBody = await req.text();
+
+  // Verify Alchemy HMAC signature
+  const signingKey = process.env.ALCHEMY_WEBHOOK_SIGNING_KEY;
+  if (signingKey) {
+    const signature = req.headers.get("x-alchemy-signature") ?? "";
+    if (!verifySignature(rawBody, signature, signingKey)) {
+      console.warn("[webhook] invalid Alchemy signature — rejected");
+      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+    }
+  } else {
+    console.warn("[webhook] ALCHEMY_WEBHOOK_SIGNING_KEY not set — skipping verification");
   }
 
-  const eventId =
-    (payload.id as string) ??
-    (payload.webhookId as string) ??
-    `unknown-${Date.now()}`;
+  let payload: AlchemyPayload;
+  try {
+    payload = JSON.parse(rawBody) as AlchemyPayload;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
 
-  // Idempotency: if we've seen this event id before, ack and skip
-  const existing = await db.webhookEvent.findUnique({
-    where: { eventId },
-  });
-  if (existing) {
+  const eventId = payload.id ?? payload.webhookId ?? `unknown-${Date.now()}`;
+
+  // Idempotency — skip if we've already processed this event
+  const existing = await db.webhookEvent.findUnique({ where: { eventId } });
+  if (existing?.processedAt) {
     return NextResponse.json({ ok: true, deduped: true });
   }
 
-  await db.webhookEvent.create({
-    data: {
-      source: "alchemy",
-      eventId,
-      payload,
-    },
+  // Upsert the event log (mark as received, not yet processed)
+  await db.webhookEvent.upsert({
+    where: { eventId },
+    create: { source: "alchemy", eventId, payload: payload as object },
+    update: {},
   });
 
-  // TODO Round 4: full payment matching + Xero sync
-  console.log("[webhook] received Alchemy event", eventId);
+  const activity = payload.event?.activity ?? [];
 
-  return NextResponse.json({ ok: true, queued: true });
+  for (const act of activity) {
+    // Only care about USDC token transfers
+    if (
+      act.category !== "token" ||
+      act.rawContract?.address?.toLowerCase() !== USDC_CONTRACT
+    ) {
+      continue;
+    }
+
+    const toAddress = act.toAddress?.toLowerCase();
+    const usdcReceived = act.value; // already human-readable (6-decimal adjusted)
+
+    if (!toAddress || !usdcReceived || usdcReceived <= 0) continue;
+
+    // Find the best-matching open invoice:
+    // Same receiving wallet, AWAITING_PAYMENT, amount within $0.01 tolerance
+    const invoices = await db.invoice.findMany({
+      where: {
+        receivingWallet: { equals: toAddress, mode: "insensitive" },
+        status: "AWAITING_PAYMENT",
+      },
+      include: {
+        issuer: { include: { xeroConnection: true } },
+      },
+      orderBy: { createdAt: "asc" }, // oldest first if multiple match
+    });
+
+    const invoice = invoices.find(
+      (inv) => Math.abs(parseFloat(inv.amount.toString()) - usdcReceived) < 0.01
+    );
+
+    if (!invoice) {
+      console.log(
+        `[webhook] no matching invoice for toAddress=${toAddress} amount=${usdcReceived}`
+      );
+      continue;
+    }
+
+    // Already paid (race condition guard)
+    if (invoice.status === "PAID") continue;
+
+    const usdcPrice = await fetchUsdcPrice();
+    const invoiceAmount = parseFloat(invoice.amount.toString());
+    const usdEquivalent = parseFloat((usdcReceived * usdcPrice).toFixed(4));
+    const fxAdjustment = parseFloat((invoiceAmount - usdEquivalent).toFixed(4));
+    const today = new Date().toISOString().split("T")[0];
+
+    // Determine Xero clear amount based on sync mode
+    const clearAmount =
+      invoice.xeroSyncMode === "ACTUAL_RECEIVED" ? usdEquivalent : invoiceAmount;
+
+    // ── 1. Mark invoice as PAID in DB ────────────────────────────────────────
+    await db.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        status: "PAID",
+        paidAt: new Date(),
+        paymentTxHash: act.hash,
+        paymentAmount: usdcReceived.toString(),
+        paymentFromWallet: act.fromAddress?.toLowerCase(),
+        usdcPriceAtPayment: usdcPrice.toString(),
+        usdEquivalentAtPayment: usdEquivalent.toString(),
+        fxAdjustment: fxAdjustment.toString(),
+      },
+    });
+
+    console.log(
+      `[webhook] invoice ${invoice.id} marked PAID — tx=${act.hash} usdc=${usdcReceived} price=${usdcPrice}`
+    );
+
+    // ── 2. Clear in Xero ─────────────────────────────────────────────────────
+    const xeroConn = invoice.issuer.xeroConnection;
+    if (invoice.xeroInvoiceId && xeroConn) {
+      try {
+        const token = await getValidXeroToken(invoice.issuerId);
+        if (token) {
+          const { xeroPaymentId } = await clearXeroInvoice({
+            accessToken: token.accessToken,
+            tenantId: token.tenantId,
+            xeroInvoiceId: invoice.xeroInvoiceId,
+            usdcAccountCode: xeroConn.usdcAccountCode,
+            amount: clearAmount,
+            date: today,
+          });
+
+          await db.invoice.update({
+            where: { id: invoice.id },
+            data: { xeroPaymentId },
+          });
+
+          console.log(
+            `[webhook] Xero payment posted — paymentId=${xeroPaymentId} amount=${clearAmount}`
+          );
+        }
+      } catch (err) {
+        // Don't fail the webhook — invoice is already marked PAID locally
+        console.error("[webhook] Xero payment sync failed:", err);
+      }
+    } else {
+      console.log(
+        `[webhook] skipping Xero clear — xeroInvoiceId=${invoice.xeroInvoiceId} xeroConn=${!!xeroConn}`
+      );
+    }
+  }
+
+  // Mark event as fully processed
+  await db.webhookEvent.update({
+    where: { eventId },
+    data: { processedAt: new Date() },
+  });
+
+  return NextResponse.json({ ok: true });
 }
 
 // Alchemy sends a HEAD request to verify the URL during webhook setup

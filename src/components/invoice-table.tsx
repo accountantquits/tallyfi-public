@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ArrowUpDown, ChevronLeft, ChevronRight, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   Table,
   TableHeader,
@@ -36,10 +37,29 @@ export interface InvoiceRow {
   createdAt: string;
 }
 
-export function InvoiceTable({ invoices }: { invoices: InvoiceRow[] }) {
+export function InvoiceTable({
+  invoices: initialInvoices,
+}: {
+  invoices: InvoiceRow[];
+}) {
+  const [invoices, setInvoices] = useState(initialInvoices);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 20;
+
+  const handleDelete = async (id: string) => {
+    try {
+      const res = await fetch(`/api/invoices/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error ?? "Failed to delete");
+      }
+      setInvoices((prev) => prev.filter((inv) => inv.id !== id));
+      toast.success("Invoice deleted");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Delete failed");
+    }
+  };
 
   const filtered = useMemo(() => {
     if (!search) return invoices;
@@ -120,12 +140,13 @@ export function InvoiceTable({ invoices }: { invoices: InvoiceRow[] }) {
             </TableHead>
             <TableHead>Payment Method</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead className="w-10" />
           </TableRow>
         </TableHeader>
         <TableBody>
           {paginated.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={7} className="py-16 text-center">
+              <TableCell colSpan={8} className="py-16 text-center">
                 <div className="mx-auto max-w-sm text-sm text-muted-foreground">
                   {search ? (
                     <>No invoices match "{search}".</>
@@ -141,7 +162,11 @@ export function InvoiceTable({ invoices }: { invoices: InvoiceRow[] }) {
             </TableRow>
           ) : (
             paginated.map((invoice) => (
-              <InvoiceRowDisplay key={invoice.id} invoice={invoice} />
+              <InvoiceRowDisplay
+                key={invoice.id}
+                invoice={invoice}
+                onDelete={handleDelete}
+              />
             ))
           )}
         </TableBody>
@@ -150,10 +175,25 @@ export function InvoiceTable({ invoices }: { invoices: InvoiceRow[] }) {
   );
 }
 
-function InvoiceRowDisplay({ invoice }: { invoice: InvoiceRow }) {
+function InvoiceRowDisplay({
+  invoice,
+  onDelete,
+}: {
+  invoice: InvoiceRow;
+  onDelete: (id: string) => void;
+}) {
+  const [deleting, setDeleting] = useState(false);
   const displayNumber =
     invoice.xeroInvoiceNumber ?? `#${invoice.internalRef} (syncing…)`;
   const chainLabel = invoice.payableChain === "polygon-amoy" ? "Polygon" : invoice.payableChain;
+  const canDelete = invoice.status !== "PAID";
+
+  const handleDelete = async () => {
+    if (!confirm(`Delete invoice ${displayNumber}? This cannot be undone.`)) return;
+    setDeleting(true);
+    await onDelete(invoice.id);
+    setDeleting(false);
+  };
 
   return (
     <TableRow className="group">
@@ -196,6 +236,18 @@ function InvoiceRowDisplay({ invoice }: { invoice: InvoiceRow }) {
       </TableCell>
       <TableCell>
         <StatusBadge status={invoice.status} />
+      </TableCell>
+      <TableCell>
+        {canDelete && (
+          <button
+            onClick={handleDelete}
+            disabled={deleting}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-destructive disabled:pointer-events-none disabled:opacity-40"
+            title="Delete invoice"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
       </TableCell>
     </TableRow>
   );

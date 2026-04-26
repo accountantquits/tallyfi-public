@@ -2,7 +2,9 @@
 const nextConfig = {
   reactStrictMode: true,
   // Xero Node SDK depends on some Node built-ins; keep it server-only
-  serverExternalPackages: ["xero-node"],
+  experimental: {
+    serverComponentsExternalPackages: ["xero-node"],
+  },
 };
 
 module.exports = nextConfig;
