@@ -4,10 +4,20 @@ import { useEffect, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowUpRight, CheckCircle2, Clock, FileText } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { useMemo } from "react";
 import { TopNav } from "@/components/top-nav";
 import { StatusBadge } from "@/components/status-badge";
-import { formatCurrency, formatInvoiceDate, shortenTxHash, txExplorerUrl } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { formatCurrency, formatInvoiceDate } from "@/lib/utils";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
 
 interface Bill {
   id: string;
@@ -31,6 +41,9 @@ export default function BillsPage() {
   const router = useRouter();
   const [bills, setBills] = useState<Bill[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
 
   useEffect(() => {
     if (ready && !authenticated) router.push("/");
@@ -47,14 +60,30 @@ export default function BillsPage() {
       .catch(() => setLoading(false));
   }, [authenticated]);
 
-  const paid = bills.filter((b) => b.status === "PAID");
-  const pending = bills.filter((b) => b.status === "AWAITING_PAYMENT");
+  const filtered = useMemo(() => {
+    if (!search) return bills;
+    const q = search.toLowerCase();
+    return bills.filter(
+      (b) =>
+        b.issuerCompany?.toLowerCase().includes(q) ||
+        b.issuerName?.toLowerCase().includes(q) ||
+        b.issuerEmail?.toLowerCase().includes(q) ||
+        b.xeroInvoiceNumber?.toLowerCase().includes(q) ||
+        b.description.toLowerCase().includes(q) ||
+        String(b.internalRef).includes(q)
+    );
+  }, [bills, search]);
+
+  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const from = filtered.length === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, filtered.length);
 
   return (
     <div className="min-h-screen">
       <TopNav />
 
-      <main className="container max-w-4xl py-8">
+      <main className="container max-w-6xl py-8">
         <div className="mb-6">
           <h1 className="font-display text-3xl italic tracking-tight">Bills</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -62,105 +91,99 @@ export default function BillsPage() {
           </p>
         </div>
 
-        {loading ? (
-          <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-20 animate-pulse rounded-xl border bg-muted/30" />
-            ))}
+        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+          {/* Search + pagination */}
+          <div className="flex items-center justify-between gap-4 border-b px-4 py-2">
+            <div className="flex flex-1 items-center gap-2">
+              <Search className="h-4 w-4 text-muted-foreground" />
+              <input
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                placeholder="Search by company, invoice number, description…"
+                className="flex-1 bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              <span>
+                <span className="underline">{from}-{to}</span> of {filtered.length}
+              </span>
+              <Button size="icon" variant="ghost" className="h-7 w-7"
+                disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button size="icon" variant="ghost" className="h-7 w-7"
+                disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
-        ) : bills.length === 0 ? (
-          <div className="rounded-xl border bg-card py-20 text-center shadow-sm">
-            <FileText className="mx-auto h-8 w-8 text-muted-foreground/40" />
-            <p className="mt-3 text-sm text-muted-foreground">
-              No bills yet. Bills appear here when someone invoices you.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-6">
-            {/* Pending */}
-            {pending.length > 0 && (
-              <section>
-                <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  <Clock className="h-3.5 w-3.5" />
-                  Awaiting payment ({pending.length})
-                </div>
-                <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-                  {pending.map((bill, i) => (
-                    <BillRow key={bill.id} bill={bill} last={i === pending.length - 1} />
-                  ))}
-                </div>
-              </section>
-            )}
 
-            {/* Paid */}
-            {paid.length > 0 && (
-              <section>
-                <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Paid ({paid.length})
-                </div>
-                <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-                  {paid.map((bill, i) => (
-                    <BillRow key={bill.id} bill={bill} last={i === paid.length - 1} />
-                  ))}
-                </div>
-              </section>
-            )}
-          </div>
-        )}
-      </main>
-    </div>
-  );
-}
-
-function BillRow({ bill, last }: { bill: Bill; last: boolean }) {
-  const displayNumber = bill.xeroInvoiceNumber ?? `#${bill.internalRef}`;
-  const issuerLabel = bill.issuerCompany ?? bill.issuerName ?? bill.issuerEmail ?? "Unknown";
-
-  return (
-    <div className={`flex items-center justify-between gap-4 px-5 py-4 ${!last ? "border-b" : ""}`}>
-      {/* Left — invoice info */}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-sm text-muted-foreground">{displayNumber}</span>
-          <span className="text-muted-foreground">·</span>
-          <span className="truncate text-sm font-medium">{issuerLabel}</span>
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/40 hover:bg-muted/40">
+                <TableHead>Date</TableHead>
+                <TableHead>Invoice #</TableHead>
+                <TableHead>From</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="py-16 text-center text-sm text-muted-foreground">
+                    Loading…
+                  </TableCell>
+                </TableRow>
+              ) : paginated.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="py-16 text-center">
+                    <div className="mx-auto max-w-sm text-sm text-muted-foreground">
+                      {search ? (
+                        <>No bills match "{search}".</>
+                      ) : (
+                        <>No bills yet. They appear here when someone invoices you.</>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginated.map((bill) => {
+                  const displayNumber = bill.xeroInvoiceNumber ?? `#${bill.internalRef}`;
+                  const issuerLabel = bill.issuerCompany ?? bill.issuerName ?? bill.issuerEmail ?? "—";
+                  return (
+                    <TableRow key={bill.id} className="cursor-pointer hover:bg-muted/40">
+                      <TableCell className="text-sm">
+                        <Link href={`/bills/${bill.id}`} className="hover:underline">
+                          {formatInvoiceDate(bill.createdAt)}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="font-mono text-sm text-muted-foreground">
+                        {displayNumber}
+                      </TableCell>
+                      <TableCell className="text-sm font-medium">
+                        <Link href={`/bills/${bill.id}`} className="hover:underline">
+                          {issuerLabel}
+                        </Link>
+                      </TableCell>
+                      <TableCell className="max-w-xs truncate text-sm text-muted-foreground">
+                        {bill.description}
+                      </TableCell>
+                      <TableCell className={`font-mono text-sm tabular-nums ${bill.status === "PAID" ? "text-success" : ""}`}>
+                        {bill.status === "PAID" ? "+" : ""}{formatCurrency(bill.amount, bill.currency)}
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge status={bill.status} />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
         </div>
-        <p className="mt-0.5 truncate text-xs text-muted-foreground">{bill.description}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {formatInvoiceDate(bill.createdAt)}
-          {bill.paidAt && (
-            <> · Paid {formatInvoiceDate(bill.paidAt)}</>
-          )}
-        </p>
-      </div>
-
-      {/* Right — amount, status, tx link */}
-      <div className="flex shrink-0 items-center gap-4">
-        <span className={`font-mono text-sm tabular-nums font-medium ${bill.status === "PAID" ? "text-success" : ""}`}>
-          {bill.status === "PAID" ? "+" : ""}{formatCurrency(bill.amount, bill.currency)}
-        </span>
-        <StatusBadge status={bill.status} />
-        {bill.status === "AWAITING_PAYMENT" && (
-          <Link
-            href={`/pay/${bill.id}`}
-            className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-          >
-            Pay now
-          </Link>
-        )}
-        {bill.paymentTxHash && (
-          <a
-            href={txExplorerUrl(bill.paymentTxHash)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            {shortenTxHash(bill.paymentTxHash)}
-            <ArrowUpRight className="h-3 w-3" />
-          </a>
-        )}
-      </div>
+      </main>
     </div>
   );
 }
