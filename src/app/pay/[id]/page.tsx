@@ -99,8 +99,12 @@ export default function PayInvoicePage() {
     }
     if (!invoice) return;
 
-    // Prefer Privy embedded wallet, fall back to any connected wallet
-    const wallet = wallets.find((w) => w.walletClientType === "privy") ?? wallets[0];
+    // Prefer any external wallet (MetaMask, Coinbase, etc.) over the Privy embedded wallet.
+    // The embedded wallet is auto-created on email login but usually has no USDC.
+    const wallet =
+      wallets.find((w) => w.walletClientType !== "privy") ??
+      wallets.find((w) => w.walletClientType === "privy") ??
+      wallets[0];
     if (!wallet) {
       toast.error("No wallet found — please sign in again.");
       return;
@@ -327,28 +331,46 @@ export default function PayInvoicePage() {
                   Sign in to pay
                 </Button>
               ) : (
-                <Button
-                  className="w-full"
-                  size="lg"
-                  onClick={handlePay}
-                  disabled={paying}
-                >
-                  {paying ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Sending payment…
-                    </>
-                  ) : (
-                    <>
-                      Pay {parseFloat(invoice.amount).toFixed(2)} USDC
-                    </>
-                  )}
-                </Button>
+                <>
+                  <Button
+                    className="w-full"
+                    size="lg"
+                    onClick={handlePay}
+                    disabled={paying}
+                  >
+                    {paying ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Sending payment…
+                      </>
+                    ) : (
+                      <>Pay {parseFloat(invoice.amount).toFixed(2)} USDC</>
+                    )}
+                  </Button>
+                  {/* Show which wallet will be used */}
+                  {wallets.length > 0 && (() => {
+                    const activeWallet =
+                      wallets.find((w) => w.walletClientType !== "privy") ??
+                      wallets.find((w) => w.walletClientType === "privy") ??
+                      wallets[0];
+                    return activeWallet ? (
+                      <p className="mt-2 text-center text-xs text-muted-foreground">
+                        Paying from{" "}
+                        <span className="font-mono">
+                          {shortenAddress(activeWallet.address, 6)}
+                        </span>
+                        {activeWallet.walletClientType === "privy" && (
+                          <span className="ml-1">(embedded wallet — connect MetaMask to use a different one)</span>
+                        )}
+                      </p>
+                    ) : null;
+                  })()}
+                </>
               )}
               {!sentTxHash && (
                 <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
                   <ShieldCheck className="h-3 w-3" />
-                  Secured by Privy · Sends USDC on Polygon
+                  Secured by Privy · Sends USDC on Sepolia
                 </p>
               )}
             </div>
