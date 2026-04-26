@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { UsdcIcon } from "@/components/usdc-icon";
 import { shortenAddress } from "@/lib/utils";
-import { ContactForm } from "@/app/contacts/page";
+import { ContactForm, EMPTY_CONTACT_FORM, type ContactFormValues, type XeroAcct as ContactXeroAcct } from "@/components/contact-form";
 
 interface LineItem {
   id: number;
@@ -45,33 +45,15 @@ interface Contact {
   defaultRevenueAccountCode: string | null;
 }
 
-interface XeroAcct { id: string; code: string; name: string; type: string }
 interface XeroAccountsData {
-  assetAccounts: XeroAcct[];
-  revenueAccounts: XeroAcct[];
+  assetAccounts: ContactXeroAcct[];
+  revenueAccounts: ContactXeroAcct[];
   defaults: { assetAccountCode: string; revenueAccountCode: string };
   totalSynced: number;
 }
 
 const TODAY = new Date().toISOString().split("T")[0];
 const DUE_DEFAULT = new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0];
-
-const EMPTY_CONTACT_FORM = {
-  email: "",
-  firstName: "",
-  lastName: "",
-  companyName: "",
-  companyType: "",
-  country: "",
-  state: "",
-  city: "",
-  postalCode: "",
-  addressLine1: "",
-  addressLine2: "",
-  taxNumber: "",
-  registrationNumber: "",
-  defaultRevenueAccountCode: "",
-};
 
 let nextId = 2;
 
