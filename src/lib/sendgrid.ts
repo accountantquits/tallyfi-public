@@ -1,6 +1,6 @@
 import sgMail from "@sendgrid/mail";
 
-const FROM_EMAIL = process.env.SENDGRID_FROM_EMAIL ?? "hello@theaccountantquits.com";
+const FROM_EMAIL = process.env.SENDGRID_FROM_EMAIL ?? "hello@example.com";
 const FROM_NAME  = process.env.SENDGRID_FROM_NAME  ?? "TallyFi";
 const APP_URL    = process.env.NEXT_PUBLIC_APP_URL  ?? "https://tallyfi.vercel.app";
 
