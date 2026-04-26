@@ -113,22 +113,60 @@ export async function POST(req: NextRequest) {
 
     if (!toAddress || !usdcReceived || usdcReceived <= 0) continue;
 
-    // Find the best-matching open invoice:
-    // Same receiving wallet, AWAITING_PAYMENT, amount within $0.01 tolerance
-    const invoices = await db.invoice.findMany({
-      where: {
-        receivingWallet: { equals: toAddress, mode: "insensitive" },
-        status: "AWAITING_PAYMENT",
-      },
-      include: {
-        issuer: { include: { xeroConnection: true } },
-      },
-      orderBy: { createdAt: "asc" }, // oldest first if multiple match
-    });
+    // ── Invoice matching ─────────────────────────────────────────────────────
+    // Tier 1: resolve payer wallet → customer email → match by email + amount.
+    //   Handles any registered TallyFi user paying their bill.
+    // Tier 2: fallback to wallet + amount only, newest-first.
+    //   Handles anonymous payers and test payments (newest = most recently created).
 
-    const invoice = invoices.find(
-      (inv) => Math.abs(parseFloat(inv.amount.toString()) - usdcReceived) < 0.01
-    );
+    const fromAddress = act.fromAddress?.toLowerCase();
+
+    let invoice = null;
+
+    // Tier 1 — wallet-to-email resolution
+    if (fromAddress) {
+      const payerUser = await db.user.findFirst({
+        where: { walletAddress: { equals: fromAddress, mode: "insensitive" } },
+      });
+
+      if (payerUser?.email) {
+        const tier1Candidates = await db.invoice.findMany({
+          where: {
+            receivingWallet: { equals: toAddress, mode: "insensitive" },
+            customerEmail: { equals: payerUser.email, mode: "insensitive" },
+            status: "AWAITING_PAYMENT",
+          },
+          include: { issuer: { include: { xeroConnection: true } } },
+          orderBy: { createdAt: "desc" }, // newest first when multiple
+        });
+        invoice = tier1Candidates.find(
+          (inv) => Math.abs(parseFloat(inv.amount.toString()) - usdcReceived) < 0.01
+        ) ?? null;
+
+        if (invoice) {
+          console.log(`[webhook] Tier 1 match — payer email=${payerUser.email} invoice=${invoice.id}`);
+        }
+      }
+    }
+
+    // Tier 2 — fallback: wallet + amount, newest first
+    if (!invoice) {
+      const tier2Candidates = await db.invoice.findMany({
+        where: {
+          receivingWallet: { equals: toAddress, mode: "insensitive" },
+          status: "AWAITING_PAYMENT",
+        },
+        include: { issuer: { include: { xeroConnection: true } } },
+        orderBy: { createdAt: "desc" }, // newest first
+      });
+      invoice = tier2Candidates.find(
+        (inv) => Math.abs(parseFloat(inv.amount.toString()) - usdcReceived) < 0.01
+      ) ?? null;
+
+      if (invoice) {
+        console.log(`[webhook] Tier 2 match (fallback) — invoice=${invoice.id}`);
+      }
+    }
 
     if (!invoice) {
       console.log(
