@@ -28,6 +28,7 @@ export function TopNav() {
 
   const navItems = [
     { href: "/dashboard", label: "Invoices" },
+    { href: "/bills", label: "Bills" },
     { href: "/settings", label: "Settings" },
   ];
 
